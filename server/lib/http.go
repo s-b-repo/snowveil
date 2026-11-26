@@ -91,8 +91,17 @@ func newHTTPHandler(localAddr net.Addr, numInstances int, mtu int) *httpHandler 
 // lookupPacketConn returns the element of pconns that corresponds to client ID,
 // according to the hash-based mapping.
 func (handler *httpHandler) lookupPacketConn(clientID turbotunnel.ClientID) *turbotunnel.QueuePacketConn {
-	s := hmac.New(sha256.New, handler.clientIDLookupKey).Sum(clientID[:])
-	return handler.pconns[binary.LittleEndian.Uint64(s)%uint64(len(handler.pconns))]
+	return handler.pconns[handler.lookupPacketConnIndex(clientID)]
+}
+
+// lookupPacketConnIndex returns the index of the pconns element assigned to
+// clientID. The assignment is keyed with clientIDLookupKey so that clients
+// cannot deliberately pick an instance by choosing their ClientID.
+func (handler *httpHandler) lookupPacketConnIndex(clientID turbotunnel.ClientID) int {
+	mac := hmac.New(sha256.New, handler.clientIDLookupKey)
+	_, _ = mac.Write(clientID[:])
+	s := mac.Sum(nil)
+	return int(binary.LittleEndian.Uint64(s) % uint64(len(handler.pconns)))
 }
 
 func (handler *httpHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
