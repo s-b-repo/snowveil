@@ -20,6 +20,17 @@ import (
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/proxy"
 )
 
+const (
+	// maxBufferedAmount is how much data we allow to accumulate in the
+	// DataChannel send buffer before applying backpressure to the local
+	// reader. Without this, a fast local reader could grow the buffer
+	// without bound.
+	maxBufferedAmount uint64 = 512 * 1024 // 512 KB
+	// bufferedAmountLowThreshold is the level at which pion notifies us that
+	// the send buffer has drained.
+	bufferedAmountLowThreshold uint64 = 256 * 1024 // 256 KB
+)
+
 // WebRTCPeer represents a WebRTC connection to a remote snowflake proxy.
 //
 // Each WebRTCPeer only ever has one DataChannel that is used as the peer's transport.
@@ -34,8 +45,9 @@ type WebRTCPeer struct {
 	mu          sync.Mutex // protects the following:
 	lastReceive time.Time
 
-	open   chan struct{} // Channel to notify when datachannel opens
-	closed chan struct{}
+	open       chan struct{} // Channel to notify when datachannel opens
+	closed     chan struct{}
+	sendMoreCh chan struct{} // Notified when the DataChannel send buffer drains
 
 	once sync.Once // Synchronization for PeerConnection destruction
 
@@ -103,6 +115,7 @@ func NewCovertWebRTCPeerWithNatPolicyAndEventsAndProxy(
 		connection.id = "snowflake-" + hex.EncodeToString(buf[:])
 	}
 	connection.closed = make(chan struct{})
+	connection.sendMoreCh = make(chan struct{}, 1)
 
 	// Override with something that's not NullLogger to have real logging.
 	connection.bytesLogger = &bytesNullLogger{}
@@ -130,9 +143,18 @@ func (c *WebRTCPeer) Read(b []byte) (int, error) {
 // Writes bytes out to remote WebRTC.
 // As part of |io.ReadWriter|
 func (c *WebRTCPeer) Write(b []byte) (int, error) {
-	err := c.transport.Send(b)
-	if err != nil {
+	if err := c.transport.Send(b); err != nil {
 		return 0, err
+	}
+	if c.transport.BufferedAmount() >= maxBufferedAmount {
+		// Apply backpressure until the DataChannel drains or the
+		// connection goes away. Send has already accepted all of b, so a
+		// closed connection is not reported as a short write here; the
+		// next call will fail.
+		select {
+		case <-c.sendMoreCh:
+		case <-c.closed:
+		}
 	}
 	c.bytesLogger.addOutbound(int64(len(b)))
 	return len(b), nil
@@ -325,6 +347,13 @@ func (c *WebRTCPeer) preparePeerConnection(
 	dc.OnClose(func() {
 		log.Println("WebRTC: DataChannel.OnClose")
 		c.Close()
+	})
+	dc.SetBufferedAmountLowThreshold(bufferedAmountLowThreshold)
+	dc.OnBufferedAmountLow(func() {
+		select {
+		case c.sendMoreCh <- struct{}{}:
+		default:
+		}
 	})
 	dc.OnError(func(err error) {
 		c.eventsLogger.OnNewSnowflakeEvent(event.EventOnSnowflakeConnectionFailed{Error: err})
