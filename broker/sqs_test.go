@@ -113,9 +113,9 @@ func TestSQS(t *testing.T) {
 			})
 
 			Convey("by attempting to create a new sqs queue...", func() {
-				clientId := "fake-id"
+				clientId := "0123456789abcdef"
 				sqsCreateQueueInput := sqs.CreateQueueInput{
-					QueueName: aws.String("snowflake-client-fake-id"),
+					QueueName: aws.String("snowflake-client-0123456789abcdef"),
 				}
 				validMessage := &sqs.ReceiveMessageOutput{
 					Messages: []types.Message{
@@ -138,6 +138,40 @@ func TestSQS(t *testing.T) {
 						})
 					mockSQSClient.EXPECT().CreateQueue(sqsHandlerContext, &sqsCreateQueueInput).Return(nil, errors.New("error")).AnyTimes()
 					mockSQSClient.EXPECT().DeleteMessage(sqsHandlerContext, &sqsDeleteMessageInput).AnyTimes()
+					runSQSHandler(sqsHandlerContext)
+					<-sqsHandlerContext.Done()
+				})
+
+				Convey("and ignores it if the client ID cannot be used in a queue name", func(c C) {
+					sqsHandlerContext, sqsCancelFunc := context.WithCancel(context.Background())
+					unusableClientID := "../../snowflake-broker"
+					unusableMessage := &sqs.ReceiveMessageOutput{
+						Messages: []types.Message{
+							{
+								Body: messageBody,
+								MessageAttributes: map[string]types.MessageAttributeValue{
+									"ClientID": {StringValue: &unusableClientID},
+								},
+								ReceiptHandle: &receiptHandle,
+							},
+						},
+					}
+					mockSQSClient.EXPECT().ReceiveMessage(sqsHandlerContext, &sqsReceiveMessageInput).MinTimes(1).DoAndReturn(
+						func(ctx context.Context, input *sqs.ReceiveMessageInput, optFns ...func(*sqs.Options)) (*sqs.ReceiveMessageOutput, error) {
+							return unusableMessage, nil
+						},
+					)
+					// We expect no queues to be created for an unusable
+					// client ID, but the message is still deleted so that
+					// it cannot be delivered again.
+					mockSQSClient.EXPECT().CreateQueue(gomock.Any(), gomock.Any()).Times(0)
+					mockSQSClient.EXPECT().DeleteMessage(sqsHandlerContext, &sqsDeleteMessageInput).MinTimes(1).Do(
+						func(ctx context.Context, input *sqs.DeleteMessageInput, optFns ...func(*sqs.Options)) {
+							// Stop the handler once the message has been handled
+							// and deleted.
+							sqsCancelFunc()
+						},
+					)
 					runSQSHandler(sqsHandlerContext)
 					<-sqsHandlerContext.Done()
 				})
@@ -166,7 +200,15 @@ func TestSQS(t *testing.T) {
 					mockSQSClient.EXPECT().CreateQueue(gomock.Any(), &sqsCreateQueueInput).Return(&sqs.CreateQueueOutput{
 						QueueUrl: responseQueueURL,
 					}, nil).AnyTimes()
-					mockSQSClient.EXPECT().DeleteMessage(gomock.Any(), gomock.Any()).AnyTimes()
+					mockSQSClient.EXPECT().DeleteMessage(gomock.Any(), gomock.Any()).AnyTimes().DoAndReturn(
+						func(ctx context.Context, input *sqs.DeleteMessageInput, optFns ...func(*sqs.Options)) (*sqs.DeleteMessageOutput, error) {
+							// Stop the handler from here so that the message has
+							// always been handled and deleted before the test
+							// checks its assertions.
+							sqsCancelFunc()
+							return &sqs.DeleteMessageOutput{}, nil
+						},
+					)
 					mockSQSClient.EXPECT().SendMessage(gomock.Any(), gomock.Any()).Times(1).DoAndReturn(
 						func(ctx context.Context, input *sqs.SendMessageInput, optFns ...func(*sqs.Options)) (*sqs.SendMessageOutput, error) {
 							fmt.Printf("%s", *input.MessageBody)
@@ -189,7 +231,6 @@ client-ampcache-ips
 client-sqs-count 8
 client-sqs-ips ??=8
 `)
-							sqsCancelFunc()
 							return &sqs.SendMessageOutput{}, nil
 						},
 					)

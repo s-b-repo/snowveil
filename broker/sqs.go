@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -16,16 +18,42 @@ import (
 
 const (
 	cleanupThreshold = -2 * time.Minute
+
+	// defaultSQSWorkerCount bounds the number of messages handled at the
+	// same time. Each message can take up to ClientTimeout seconds, so
+	// handling them unbounded would let a burst of traffic fan out into a
+	// large number of goroutines and SQS API calls.
+	defaultSQSWorkerCount = 10
+
+	// sqsPollBackoffMax is the longest we wait before retrying a failed
+	// poll of the broker's queue.
+	sqsPollBackoffMax = time.Minute
 )
+
+// sqsClientIDPattern matches the client IDs used by the SQS rendezvous method
+// (hex-encoded 8 bytes). A client ID is concatenated into an SQS queue name,
+// so anything outside this character set could be used to address a queue it
+// was not meant to reach.
+var sqsClientIDPattern = regexp.MustCompile(`^[0-9a-fA-F]{8,64}$`)
+
+// isValidSQSClientID reports whether clientID is safe to use as part of an SQS
+// queue name.
+func isValidSQSClientID(clientID string) bool {
+	return sqsClientIDPattern.MatchString(clientID)
+}
 
 type sqsHandler struct {
 	SQSClient       sqsclient.SQSClient
 	SQSQueueURL     *string
 	IPC             *IPC
 	cleanupInterval time.Duration
+	// numWorkers is how many messages may be handled concurrently. Zero
+	// means defaultSQSWorkerCount.
+	numWorkers int
 }
 
 func (r *sqsHandler) pollMessages(ctx context.Context, chn chan<- *types.Message) {
+	backoff := time.Second
 	for {
 		select {
 		case <-ctx.Done():
@@ -43,24 +71,50 @@ func (r *sqsHandler) pollMessages(ctx context.Context, chn chan<- *types.Message
 
 			if err != nil {
 				log.Printf("SQSHandler: encountered error while polling for messages: %v\n", err)
+				// Back off so that a persistent failure (credentials,
+				// throttling) does not turn into a busy loop of API calls.
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(backoff):
+				}
+				if backoff *= 2; backoff > sqsPollBackoffMax {
+					backoff = sqsPollBackoffMax
+				}
 				continue
 			}
+			backoff = time.Second
 
 			for _, message := range res.Messages {
-				chn <- &message
+				select {
+				case chn <- &message:
+				case <-ctx.Done():
+					return
+				}
 			}
 		}
 	}
 }
 
 func (r *sqsHandler) cleanupClientQueues(ctx context.Context) {
-	for range time.NewTicker(r.cleanupInterval).C {
-		// Runs at fixed intervals to clean up any client queues that were last changed more than 2 minutes ago
+	ticker := time.NewTicker(r.cleanupInterval)
+	defer ticker.Stop()
+	for {
 		select {
 		case <-ctx.Done():
 			// if context is cancelled
 			return
-		default:
+		case <-ticker.C:
+		}
+		// Runs at fixed intervals to clean up any client queues that were last changed more than 2 minutes ago
+		{
+			// Don't start a pass if the context was canceled while the
+			// ticker was already firing.
+			select {
+			case <-ctx.Done():
+				return
+			default:
+			}
 			queueURLsList := []string{}
 			var nextToken *string
 			for {
@@ -117,6 +171,9 @@ func (r *sqsHandler) cleanupClientQueues(ctx context.Context) {
 
 				}
 			}
+			if numDeleted > 0 {
+				log.Printf("SQSHandler: deleted %d idle client queues\n", numDeleted)
+			}
 		}
 	}
 }
@@ -132,6 +189,10 @@ func (r *sqsHandler) handleMessage(mainCtx context.Context, message *types.Messa
 	clientID := message.MessageAttributes["ClientID"].StringValue
 	if clientID == nil {
 		log.Println("SQSHandler: got SDP offer in SQS message with no client ID. ignoring this message.")
+		return
+	}
+	if !isValidSQSClientID(*clientID) {
+		log.Printf("SQSHandler: ignoring SQS message with unusable client ID %q\n", *clientID)
 		return
 	}
 
@@ -159,17 +220,21 @@ func (r *sqsHandler) handleMessage(mainCtx context.Context, message *types.Messa
 		return
 	}
 
-	r.SQSClient.SendMessage(ctx, &sqs.SendMessageInput{
+	if _, err := r.SQSClient.SendMessage(ctx, &sqs.SendMessageInput{
 		QueueUrl:    answerSQSURL,
 		MessageBody: aws.String(string(response)),
-	})
+	}); err != nil {
+		log.Printf("SQSHandler: error encountered when sending answer to client %s: %v\n", *clientID, err)
+	}
 }
 
 func (r *sqsHandler) deleteMessage(context context.Context, message *types.Message) {
-	r.SQSClient.DeleteMessage(context, &sqs.DeleteMessageInput{
+	if _, err := r.SQSClient.DeleteMessage(context, &sqs.DeleteMessageInput{
 		QueueUrl:      r.SQSQueueURL,
 		ReceiptHandle: message.ReceiptHandle,
-	})
+	}); err != nil {
+		log.Printf("SQSHandler: error encountered when deleting message: %v\n", err)
+	}
 }
 
 func newSQSHandler(context context.Context, client sqsclient.SQSClient, sqsQueueName string, region string, i *IPC) (*sqsHandler, error) {
@@ -192,25 +257,55 @@ func newSQSHandler(context context.Context, client sqsclient.SQSClient, sqsQueue
 		SQSQueueURL:     res.QueueUrl,
 		IPC:             i,
 		cleanupInterval: time.Second * 30,
+		numWorkers:      defaultSQSWorkerCount,
 	}, nil
 }
 
+// workerCount returns the configured concurrency, falling back to the default.
+func (r *sqsHandler) workerCount() int {
+	if r.numWorkers <= 0 {
+		return defaultSQSWorkerCount
+	}
+	return r.numWorkers
+}
+
+// PollAndHandleMessages polls the broker's queue and hands messages to a fixed
+// pool of workers. Handling is bounded so that a burst of messages cannot fan
+// out into an unbounded number of goroutines and SQS API calls. When ctx is
+// canceled, any message already picked up by a worker is still handled and
+// deleted before this function returns.
 func (r *sqsHandler) PollAndHandleMessages(ctx context.Context) {
 	log.Println("SQSHandler: Starting to poll for messages at: " + *r.SQSQueueURL)
 	messagesChn := make(chan *types.Message, 20)
-	go r.pollMessages(ctx, messagesChn)
+	pollDone := make(chan struct{})
+	go func() {
+		defer close(pollDone)
+		r.pollMessages(ctx, messagesChn)
+	}()
 	go r.cleanupClientQueues(ctx)
 
-	for message := range messagesChn {
-		select {
-		case <-ctx.Done():
-			// if context is cancelled
-			return
-		default:
-			go func(msg *types.Message) {
-				r.handleMessage(ctx, msg)
-				r.deleteMessage(ctx, msg)
-			}(message)
-		}
+	var workers sync.WaitGroup
+	for i := 0; i < r.workerCount(); i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for message := range messagesChn {
+				// A message that arrives after the context is canceled
+				// is left undeleted; SQS will redeliver it later.
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
+				r.handleMessage(ctx, message)
+				r.deleteMessage(ctx, message)
+			}
+		}()
 	}
+	// Stop the poller first, so nothing new can be added to messagesChn,
+	// then let the workers finish the messages they already picked up.
+	<-ctx.Done()
+	<-pollDone
+	close(messagesChn)
+	workers.Wait()
 }
