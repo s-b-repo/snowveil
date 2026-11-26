@@ -363,7 +363,11 @@ func main() {
 		moderateInteractiveConnectivitySimulationSocks5Proxy})
 
 	server := http.Server{
-		Addr: addr,
+		Addr:              addr,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	var err error
