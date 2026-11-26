@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"fmt"
 	"log"
@@ -210,6 +211,21 @@ func sendClientResponse(resp *messages.ClientPollResponse, response *[]byte) err
 	}
 }
 
+// sendOffer delivers a client offer to a proxy. The offer channel is buffered,
+// but we still select on the client's context so that a canceled or timed-out
+// request can never block a handler goroutine indefinitely.
+func sendOffer(ctx context.Context, snowflake *Snowflake, offer *ClientOffer) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	select {
+	case snowflake.offerChannel <- offer:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (i *IPC) ClientOffers(arg messages.Arg, response *[]byte) error {
 
 	req, err := messages.DecodeClientPollRequest(arg.Body)
@@ -256,7 +272,16 @@ func (i *IPC) ClientOffers(arg messages.Arg, response *[]byte) error {
 
 	snowflake := i.matchSnowflake(offer.natType)
 	if snowflake != nil {
-		snowflake.offerChannel <- offer
+		if err := sendOffer(arg.Context, snowflake, offer); err != nil {
+			// The client went away (or its rendezvous timeout expired)
+			// before the offer could be handed to a proxy. Make sure the
+			// snowflake does not linger in the broker's bookkeeping.
+			i.ctx.snowflakeLock.Lock()
+			delete(i.ctx.idToSnowflake, snowflake.id)
+			i.ctx.snowflakeLock.Unlock()
+			i.ctx.metrics.UpdateClientStats(remoteAddr, arg.RendezvousMethod, offer.natType, "timeout")
+			return sendClientResponse(&messages.ClientPollResponse{Error: messages.StrTimedOut}, response)
+		}
 	} else {
 		i.ctx.metrics.UpdateClientStats(remoteAddr, arg.RendezvousMethod, offer.natType, "denied")
 		resp := &messages.ClientPollResponse{Error: messages.StrNoProxies}

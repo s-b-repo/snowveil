@@ -31,7 +31,11 @@ func NewSnowflake(id string, proxyType string, natType string, clients int) *Sno
 	snowflake.clients = clients
 	snowflake.proxyType = proxyType
 	snowflake.natType = natType
-	snowflake.offerChannel = make(chan *ClientOffer)
+	// The offer channel is buffered so that a client offer can be delivered
+	// even if the broker's proxy-timeout goroutine has already stopped
+	// listening (see Broker). With an unbuffered channel, that race would
+	// block the client's HTTP handler forever.
+	snowflake.offerChannel = make(chan *ClientOffer, 1)
 	snowflake.answerChannel = make(chan string)
 	return snowflake
 }
