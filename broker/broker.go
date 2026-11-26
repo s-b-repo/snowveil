@@ -342,6 +342,13 @@ func main() {
 
 	server := http.Server{
 		Addr: addr,
+		// Bound how long a peer can hold a connection open. /proxy and
+		// /client handlers block for up to ProxyTimeout/ClientTimeout while
+		// waiting for a match, so WriteTimeout must comfortably exceed them.
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 
 	// Run SQS Handler to continuously poll and process messages from SQS
@@ -426,7 +433,15 @@ func main() {
 		}
 		go func() {
 			log.Printf("Starting HTTP-01 listener")
-			log.Fatal(http.ListenAndServe(":80", certManager.HTTPHandler(nil)))
+			http01Server := &http.Server{
+				Addr:              ":80",
+				Handler:           certManager.HTTPHandler(nil),
+				ReadHeaderTimeout: 10 * time.Second,
+				ReadTimeout:       15 * time.Second,
+				WriteTimeout:      15 * time.Second,
+				IdleTimeout:       2 * time.Minute,
+			}
+			log.Fatal(http01Server.ListenAndServe())
 		}()
 
 		server.TLSConfig = &tls.Config{GetCertificate: certManager.GetCertificate}
