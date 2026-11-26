@@ -3,12 +3,12 @@ package snowflake_client
 import (
 	"bytes"
 	"errors"
-	"io"
 	"log"
 	"math/rand"
 	"net/http"
 	"net/url"
-	"time"
+
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/util"
 )
 
 // httpRendezvous is a RendezvousMethod that communicates with the .../client
@@ -48,7 +48,8 @@ func (r *httpRendezvous) Exchange(encPollReq []byte) ([]byte, error) {
 	if len(r.fronts) != 0 {
 		// Do domain fronting. Replace the domain in the URL's with a randomly
 		// selected front, and store the original domain the HTTP Host header.
-		rand.Seed(time.Now().UnixNano())
+		// The global rand source is seeded randomly since Go 1.20, so no
+		// explicit seeding is required (rand.Seed is deprecated).
 		front := r.fronts[rand.Intn(len(r.fronts))]
 		log.Println("Front URL:  ", front)
 		req.Host = req.URL.Host
@@ -66,15 +67,5 @@ func (r *httpRendezvous) Exchange(encPollReq []byte) ([]byte, error) {
 		return nil, errors.New(brokerErrorUnexpected)
 	}
 
-	return limitedRead(resp.Body, readLimit)
-}
-
-func limitedRead(r io.Reader, limit int64) ([]byte, error) {
-	p, err := io.ReadAll(&io.LimitedReader{R: r, N: limit + 1})
-	if err != nil {
-		return p, err
-	} else if int64(len(p)) == limit+1 {
-		return p[0:limit], io.ErrUnexpectedEOF
-	}
-	return p, err
+	return util.LimitedRead(resp.Body, readLimit)
 }

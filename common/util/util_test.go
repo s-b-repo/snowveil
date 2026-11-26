@@ -1,8 +1,10 @@
 package util
 
 import (
+	"io"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	. "github.com/smartystreets/goconvey/convey"
@@ -77,5 +79,23 @@ func TestUtil(t *testing.T) {
 		const serializedBadOffer = `{"type":0,"sdp":"test"}`
 		_, err := DeserializeSessionDescription(serializedBadOffer)
 		So(err, ShouldNotBeNil)
+	})
+}
+
+func TestLimitedRead(t *testing.T) {
+	Convey("A reader shorter than the limit", t, func() {
+		p, err := LimitedRead(strings.NewReader("hello"), 60)
+		So(err, ShouldBeNil)
+		So(p, ShouldResemble, []byte("hello"))
+	})
+	Convey("A reader longer than the limit", t, func() {
+		p, err := LimitedRead(strings.NewReader("hello there"), 5)
+		So(err, ShouldEqual, io.ErrUnexpectedEOF)
+		So(p, ShouldResemble, []byte("hello"))
+	})
+	Convey("A reader exactly at the limit", t, func() {
+		p, err := LimitedRead(strings.NewReader("hello"), 5)
+		So(err, ShouldBeNil)
+		So(p, ShouldResemble, []byte("hello"))
 	})
 }

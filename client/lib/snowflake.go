@@ -139,8 +139,9 @@ func NewSnowflakeClient(config ClientConfig) (*Transport, error) {
 	log.Println("\n\n\n --- Starting Snowflake Client ---")
 
 	iceServers := parseIceServers(config.ICEAddresses)
-	// chooses a random subset of servers from inputs
-	rand.Seed(time.Now().UnixNano())
+	// chooses a random subset of servers from inputs. The global rand
+	// source is seeded randomly since Go 1.20, so no explicit seeding is
+	// required (rand.Seed is deprecated).
 	rand.Shuffle(len(iceServers), func(i, j int) {
 		iceServers[i], iceServers[j] = iceServers[j], iceServers[i]
 	})

@@ -7,7 +7,6 @@ import (
 	"math/rand"
 	"net/http"
 	"net/url"
-	"time"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/amp"
 )
@@ -75,7 +74,8 @@ func (r *ampCacheRendezvous) Exchange(encPollReq []byte) ([]byte, error) {
 	if len(r.fronts) != 0 {
 		// Do domain fronting. Replace the domain in the URL's with a randomly
 		// selected front, and store the original domain the HTTP Host header.
-		rand.Seed(time.Now().UnixNano())
+		// The global rand source is seeded randomly since Go 1.20, so no
+		// explicit seeding is required (rand.Seed is deprecated).
 		front := r.fronts[rand.Intn(len(r.fronts))]
 		log.Println("Front domain:", front)
 		req.Host = req.URL.Host

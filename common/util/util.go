@@ -3,6 +3,7 @@ package util
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -195,4 +196,17 @@ func GetCandidateAddrs(sdpStr string) []net.IP {
 		}
 	}
 	return sortedIpAddr
+}
+
+// LimitedRead reads at most limit bytes from r. If more data is available,
+// the first limit bytes are returned together with io.ErrUnexpectedEOF, so
+// that callers that set a read limit are not silently truncated.
+func LimitedRead(r io.Reader, limit int64) ([]byte, error) {
+	p, err := io.ReadAll(&io.LimitedReader{R: r, N: limit + 1})
+	if err != nil {
+		return p, err
+	} else if int64(len(p)) == limit+1 {
+		return p[0:limit], io.ErrUnexpectedEOF
+	}
+	return p, err
 }
