@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"time"
+
+	"github.com/pion/sdp/v3"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/messages"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/util"
@@ -225,8 +226,16 @@ func proxyAnswers(i *IPC, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = validateSDP(body)
+	answer, err := messages.DecodeProxyAnswerRequest(body)
 	if err != nil {
+		log.Println("Invalid data.", err.Error())
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	err = validateSDP(answer.Answer)
+	if err != nil {
+		log.Println("Invalid data.", err.Error())
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
@@ -256,10 +265,38 @@ func proxyAnswers(i *IPC, w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func validateSDP(SDP []byte) error {
-	// TODO: more validation likely needed
-	if !bytes.Contains(SDP, []byte("a=candidate")) {
-		return fmt.Errorf("SDP contains no candidate")
+// validateSDP checks that the answer a proxy sent is an SDP the broker can
+// actually hand to a client: a data channel with at least one ICE candidate.
+// SDP is the session description as found in the JSON message body.
+func validateSDP(SDP string) error {
+	sessionDescription, err := util.DeserializeSessionDescription(SDP)
+	if err != nil {
+		return fmt.Errorf("unparsable SDP: %w", err)
+	}
+
+	var desc sdp.SessionDescription
+	if err := desc.Unmarshal([]byte(sessionDescription.SDP)); err != nil {
+		return fmt.Errorf("unparsable SDP: %w", err)
+	}
+
+	dataChannel := false
+	candidate := false
+	for _, m := range desc.MediaDescriptions {
+		if m.MediaName.Media == "application" {
+			dataChannel = true
+		}
+		for _, a := range m.Attributes {
+			if a.IsICECandidate() {
+				candidate = true
+			}
+		}
+	}
+
+	if !dataChannel {
+		return fmt.Errorf("SDP has no data channel")
+	}
+	if !candidate {
+		return fmt.Errorf("SDP contains no ICE candidate")
 	}
 
 	return nil
