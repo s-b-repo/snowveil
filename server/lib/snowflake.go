@@ -85,9 +85,16 @@ func (t *Transport) Listen(addr net.Addr, numKCPInstances int) (*SnowflakeListen
 	// (1400 bytes) and don't increase it elsewhere.
 	handler := newHTTPHandler(addr, numKCPInstances, kcp.IKCP_MTU_DEF)
 	server := &http.Server{
-		Addr:        addr.String(),
-		Handler:     handler,
-		ReadTimeout: requestTimeout,
+		Addr:    addr.String(),
+		Handler: handler,
+		// readTimeout/WriteTimeout are per-request (the upgrade itself,
+		// not the hijacked WebSocket that follows), so the same bound as
+		// the request is what we want here.
+		ReadTimeout:       requestTimeout,
+		ReadHeaderTimeout: requestTimeout,
+		// Keep-alive connections that go idle between requests should not
+		// be held open forever.
+		IdleTimeout: 2 * time.Minute,
 	}
 	// We need to override server.TLSConfig.GetCertificate--but first
 	// server.TLSConfig needs to be non-nil. If we just create our own new

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/version"
@@ -27,6 +28,11 @@ import (
 )
 
 const ptMethodName = "snowflake"
+
+// orPortDialTimeout bounds how long we wait for the ORPort to accept a
+// client connection. Without it, an unreachable ORPort can hold a client
+// goroutine (and its memory) open until the OS gives up.
+const orPortDialTimeout = 30 * time.Second
 
 var ptInfo pt.ServerInfo
 
@@ -77,6 +83,7 @@ func handleConn(conn net.Conn, orPortSrcAddr *net.IPNet) error {
 
 	dialer := net.Dialer{
 		Control: dialerControl,
+		Timeout: orPortDialTimeout,
 	}
 	if orPortSrcAddr != nil {
 		// Use a random source IP address in the given range.
@@ -230,8 +237,12 @@ func main() {
 				continue
 			}
 			server := &http.Server{
-				Addr:    addr.String(),
-				Handler: certManager.HTTPHandler(nil),
+				Addr:              addr.String(),
+				Handler:           certManager.HTTPHandler(nil),
+				ReadHeaderTimeout: 10 * time.Second,
+				ReadTimeout:       30 * time.Second,
+				WriteTimeout:      30 * time.Second,
+				IdleTimeout:       2 * time.Minute,
 			}
 			go func() {
 				log.Fatal(server.Serve(lnHTTP01))
