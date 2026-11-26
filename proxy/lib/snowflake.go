@@ -214,16 +214,6 @@ func genSessionID() string {
 	return strings.TrimRight(base64.StdEncoding.EncodeToString(buf), "=")
 }
 
-func limitedRead(r io.Reader, limit int64) ([]byte, error) {
-	p, err := io.ReadAll(&io.LimitedReader{R: r, N: limit + 1})
-	if err != nil {
-		return p, err
-	} else if int64(len(p)) == limit+1 {
-		return p[0:limit], io.ErrUnexpectedEOF
-	}
-	return p, err
-}
-
 // SignalingServer keeps track of the SignalingServer in use by the Snowflake
 type SignalingServer struct {
 	url                *url.URL
@@ -240,8 +230,12 @@ func newSignalingServer(rawURL string, keepLocalAddresses bool) (*SignalingServe
 		return nil, fmt.Errorf("invalid broker url: %s", err)
 	}
 
-	s.transport = http.DefaultTransport.(*http.Transport)
-	s.transport.(*http.Transport).ResponseHeaderTimeout = 30 * time.Second
+	// Clone DefaultTransport instead of mutating it: that transport is
+	// shared by the whole process, so setting ResponseHeaderTimeout here
+	// would silently reconfigure every other HTTP client too.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = 30 * time.Second
+	s.transport = transport
 
 	return s, nil
 }
@@ -262,7 +256,7 @@ func (s *SignalingServer) Post(path string, payload io.Reader) ([]byte, error) {
 	}
 
 	defer resp.Body.Close()
-	return limitedRead(resp.Body, readLimit)
+	return util.LimitedRead(resp.Body, readLimit)
 }
 
 // pollOffer communicates the proxy's capabilities with broker
@@ -530,9 +524,11 @@ func (sf *SnowflakeProxy) makePeerConnectionFromOffer(
 			}
 		})
 		dc.OnClose(func() {
-			// Make sure that the `Write()`s are not blocked any more.
-			dc.OnBufferedAmountLow(func() {})
-			close(conn.sendMoreCh)
+			// Unblock any Write() waiting for the send buffer to drain.
+			// Note: sendMoreCh must never be closed because
+			// OnBufferedAmountLow can be called concurrently and would
+			// panic on a send to a closed channel.
+			conn.closeDone()
 
 			conn.lock.Lock()
 			defer conn.lock.Unlock()
