@@ -65,6 +65,10 @@ const (
 	DefaultRelayURL  = "wss://snowflake.torproject.net/"
 	DefaultSTUNURL   = "stun:stun.l.google.com:19302,stun:stun.voip.blackberry.com:3478"
 	DefaultProxyType = "standalone"
+	// DefaultRelayDomainNamePattern is the relay hostname pattern used when
+	// none is configured. It matches the value of the
+	// --allowed-relay-hostname-pattern flag.
+	DefaultRelayDomainNamePattern = "snowflake.torproject.net$"
 )
 
 const (
