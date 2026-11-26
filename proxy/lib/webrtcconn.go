@@ -30,12 +30,14 @@ type webRTCConn struct {
 	pc *webrtc.PeerConnection
 	pr *io.PipeReader
 
-	lock sync.Mutex // Synchronization for DataChannel destruction
-	once sync.Once  // Synchronization for PeerConnection destruction
+	lock     sync.Mutex // Synchronization for DataChannel destruction
+	once     sync.Once  // Synchronization for PeerConnection destruction
+	doneOnce sync.Once  // Synchronization for closing done
 
 	inactivityTimeout time.Duration
 	activity          chan struct{}
 	sendMoreCh        chan struct{}
+	done              chan struct{}
 	cancelTimeoutLoop context.CancelFunc
 
 	bytesLogger bytesLogger
@@ -45,6 +47,7 @@ func newWebRTCConn(pc *webrtc.PeerConnection, dc *webrtc.DataChannel, pr *io.Pip
 	conn := &webRTCConn{pc: pc, dc: dc, pr: pr, bytesLogger: bytesLogger}
 	conn.activity = make(chan struct{}, 100)
 	conn.sendMoreCh = make(chan struct{}, 1)
+	conn.done = make(chan struct{})
 	conn.inactivityTimeout = 30 * time.Second
 	ctx, cancel := context.WithCancel(context.Background())
 	conn.cancelTimeoutLoop = cancel
@@ -76,6 +79,14 @@ func (c *webRTCConn) Read(b []byte) (int, error) {
 	return c.pr.Read(b)
 }
 
+// closeDone unblocks any Write call waiting for the send buffer to drain. It
+// is safe to call multiple times and from any goroutine.
+func (c *webRTCConn) closeDone() {
+	c.doneOnce.Do(func() {
+		close(c.done)
+	})
+}
+
 func (c *webRTCConn) Write(b []byte) (int, error) {
 	c.bytesLogger.AddInbound(int64(len(b)))
 	select {
@@ -84,10 +95,18 @@ func (c *webRTCConn) Write(b []byte) (int, error) {
 	}
 	c.lock.Lock()
 	defer c.lock.Unlock()
-	if c.dc != nil {
-		_ = c.dc.Send(b)
-		if c.dc.BufferedAmount() >= maxBufferedAmount {
-			<-c.sendMoreCh
+	if c.dc == nil {
+		return 0, io.ErrClosedPipe
+	}
+	if err := c.dc.Send(b); err != nil {
+		return 0, err
+	}
+	if c.dc.BufferedAmount() >= maxBufferedAmount {
+		// Wait for the DataChannel to drain. done is closed when the
+		// DataChannel goes away so that this can never block forever.
+		select {
+		case <-c.sendMoreCh:
+		case <-c.done:
 		}
 	}
 	return len(b), nil
@@ -96,6 +115,7 @@ func (c *webRTCConn) Write(b []byte) (int, error) {
 func (c *webRTCConn) Close() (err error) {
 	c.once.Do(func() {
 		c.cancelTimeoutLoop()
+		c.closeDone()
 		err = errors.Join(c.pr.Close(), c.pc.Close())
 	})
 	return
