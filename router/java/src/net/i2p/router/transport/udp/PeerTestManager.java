@@ -831,6 +831,11 @@ class PeerTestManager {
         int testPort;
         byte[] testIP;
         if (iplen != 0) {
+            if (data.length < 12 + iplen) {
+                if (_log.shouldWarn())
+                    _log.warn("Truncated peer test from " + from);
+                return;
+            }
             testPort = (int) DataHelper.fromLong(data, 10, 2);
             testIP = new byte[iplen - 2];
             System.arraycopy(data, 12, testIP, 0, iplen - 2);

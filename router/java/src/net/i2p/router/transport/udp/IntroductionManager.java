@@ -468,7 +468,7 @@ class IntroductionManager {
             if (_log.shouldDebug())
                 _log.debug("Relay tag not found " + tag + " from " + alice);
             rcode = SSU2Util.RELAY_REJECT_BOB_NO_TAG;
-        } else if (!(charlie instanceof PeerState2)) {
+        } else if (!(charlie instanceof PeerState2) || charlie.getVersion() < 2 || charlie.getVersion() > 4) {
             if (_log.shouldWarn())
                 _log.warn("Receive SSU2 relay request from " + alice  + " for non-SSU2 " + charlie);
             // add a code for this?
