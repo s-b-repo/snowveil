@@ -31,7 +31,8 @@
     "mailInstalledWarWorkflow": "passed",
     "nativeBoundaryChecks": "passed",
     "linuxBuild": "passed",
-    "packagedNativeJniChecksPassed": 501
+    "packagedNativeJniChecksPassed": 501,
+    "packagedNativeResourceHashes": "verified"
   },
   "integrationChanges": [
     "Keep both tunnel frame and streaming packet reader entry points, validating nonzero buffer offsets.",
