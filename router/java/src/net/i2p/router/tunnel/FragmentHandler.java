@@ -15,7 +15,6 @@ import net.i2p.data.i2np.I2NPMessageHandler;
 import net.i2p.data.i2np.UnknownI2NPMessage;
 import net.i2p.router.RouterContext;
 import net.i2p.util.ByteCache;
-import net.i2p.util.HexDump;
 import net.i2p.util.Log;
 import net.i2p.util.SimpleByteCache;
 import net.i2p.util.SimpleTimer2;
@@ -260,8 +259,7 @@ class FragmentHandler {
                 if (_log.shouldLog(Log.WARN))
                     _log.warn("cannot verify, going past the end [off=" 
                               + offset + " len=" + length + " paddingEnd=" 
-                              + paddingEnd + " data: "
-                              + Base64.encode(preprocessed, offset, length - offset));
+                              + paddingEnd + ']');
                 return false;
             }
         }
@@ -282,11 +280,8 @@ class FragmentHandler {
         boolean eq = DataHelper.eq(v, 0, preprocessed, offset + HopProcessor.IV_LENGTH, 4);
         if (!eq) {
             if (_log.shouldLog(Log.WARN)) {
-                _log.warn("Corrupt tunnel message - verification fails: " + Base64.encode(preprocessed, offset+HopProcessor.IV_LENGTH, 4)
-                           + " != " + Base64.encode(v, 0, 4));
-                _log.warn("No matching endpoint: # pad bytes: " + (paddingEnd-(HopProcessor.IV_LENGTH+4)-1)
-                           + " offset=" + offset + " length=" + length + " paddingEnd=" + paddingEnd + ' '
-                           + Base64.encode(preprocessed, offset, length - offset), new Exception("trace"));
+                _log.warn("Corrupt tunnel message - verification failed: offset=" + offset +
+                          " length=" + (length - offset) + " paddingEnd=" + paddingEnd);
             }
         }
         SimpleByteCache.release(v);
@@ -583,10 +578,6 @@ class FragmentHandler {
         } catch (I2NPMessageException ime) {
             if (_log.shouldWarn()) {
                 _log.warn("Error receiving fragmented message (corrupt?): " + msg, ime);
-                if (_log.shouldInfo()) {
-                    _log.info("DUMP:\n" + HexDump.dump(data));
-                    _log.info("RAW:\n" + Base64.encode(data));
-                }
             }
         }
     }
@@ -621,8 +612,6 @@ class FragmentHandler {
         } catch (I2NPMessageException ime) {
             if (_log.shouldLog(Log.WARN)) {
                 _log.warn("Error receiving unfragmented message (corrupt?)", ime);
-                _log.warn("DUMP:\n" + HexDump.dump(data, offset, len));
-                _log.warn("RAW:\n" + Base64.encode(data, offset, len));
             }
         }
     }
