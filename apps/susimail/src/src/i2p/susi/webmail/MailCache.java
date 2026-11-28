@@ -103,7 +103,7 @@ class MailCache {
 		disk = new PersistentMailCache(ctx, host, port, user, pass, folderName, vault);
 		_context = ctx;
         fetchBudget = FetchBudget.forAccount(disk.getVault().directory);
-			Folder<String> folder = new Folder<String>();	
+			Folder<String> folder = new Folder<String>();
 		// setElements() sorts, so configure the sorting first
 		//sessionObject.folder.addSorter( SORT_ID, new IDSorter( sessionObject.mailCache ) );
 		if (folderName.equals(WebMail.DIR_DRAFTS) || folderName.equals(WebMail.DIR_SENT))

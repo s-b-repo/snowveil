@@ -210,7 +210,7 @@ class SSU2Bitfield {
             // or approx. 356,000 bits
             // truncate the ranges after the first range that goes over 1024
             // so this limits us to about 1534
-            if ((i & 1) != 0 && min < t - ACK_BLOCK_SOFT_LIMIT) {
+            if ((i & 1) != 0 && min < thru - ACK_BLOCK_SOFT_LIMIT) {
                 rangeCount = (i + 1) / 2;
                 break;
             }

@@ -616,7 +616,7 @@ class Packet {
      * @throws IndexOutOfBoundsException if the data is b0rked
      */
     public void readPacket(byte buffer[], int length) throws IllegalArgumentException {
-        if (buffer.length < length) 
+        if (buffer.length < length)
             throw new IllegalArgumentException("len=" + buffer.length + " length=" + length);
         if (length < 22) // min header size
             throw new IllegalArgumentException("Too small: len=" + buffer.length);
