@@ -80,7 +80,7 @@ public class ReseedDecodedBoundsTest {
         try (MockedConstruction<SSLEepGet> fetches = mockConstruction(SSLEepGet.class, (get, construction) -> {
             OutputStream out = output(construction.arguments());
             when(get.getStatusCode()).thenReturn(200);
-            when(get.fetch()).thenAnswer(call -> {
+            when(get.fetch(45_000L, 420_000L, -1L)).thenAnswer(call -> {
                 out.write(new byte[] { 9, 8, 7 });
                 if (construction.getCount() == 1) {
                     if ("oversize".equals(failure)) {
@@ -119,7 +119,7 @@ public class ReseedDecodedBoundsTest {
             assertEquals(1, ((Integer) reseed.invoke(runner, hosts, false)).intValue());
             assertEquals("Both independent hosts must be attempted", 2, fetches.constructed().size());
             for (SSLEepGet get : fetches.constructed())
-                verify(get).fetch();
+                verify(get).fetch(45_000L, 420_000L, -1L);
             assertEquals("Only fetched content may reach SU3 verification",
                          "signature".equals(failure) ? 2 : 1, signatures.constructed().size());
             for (SU3File su3 : signatures.constructed())
@@ -136,7 +136,7 @@ public class ReseedDecodedBoundsTest {
         try (MockedConstruction<SSLEepGet> fetches = mockConstruction(SSLEepGet.class, (get, construction) -> {
             OutputStream out = output(construction.arguments());
             when(get.getStatusCode()).thenReturn(200);
-            when(get.fetch()).thenAnswer(call -> {
+            when(get.fetch(45_000L, 420_000L, -1L)).thenAnswer(call -> {
                 out.write(new byte[2 * 1024 * 1024]);
                 try {
                     out.write(1);
@@ -150,7 +150,7 @@ public class ReseedDecodedBoundsTest {
             Method read = runner.getClass().getDeclaredMethod("readURL", URI.class);
             read.setAccessible(true);
             assertNull(read.invoke(runner, new URI("https://blocked.invalid/")));
-            verify(fetches.constructed().get(0)).fetch();
+            verify(fetches.constructed().get(0)).fetch(45_000L, 420_000L, -1L);
         }
     }
 
@@ -174,7 +174,7 @@ public class ReseedDecodedBoundsTest {
                 assertSame(sslState, args.get(6));
             when(get.getSSLState()).thenReturn(sslState);
             when(get.getStatusCode()).thenReturn(200);
-            when(get.fetch()).thenAnswer(call -> {
+            when(get.fetch(45_000L, 420_000L, -1L)).thenAnswer(call -> {
                 output(args).write(new byte[] { 1, 2, 3 });
                 return true;
             });
@@ -192,14 +192,14 @@ public class ReseedDecodedBoundsTest {
     @Test
     public void failedHTTPFetchAlsoRemovesPartialFile() throws Exception {
         try (MockedConstruction<EepGet> fetches = mockConstruction(EepGet.class, (get, construction) -> {
-            when(get.fetch()).thenAnswer(call -> {
+            when(get.fetch(45_000L, 420_000L, -1L)).thenAnswer(call -> {
                 output(construction.arguments()).write(new byte[] { 1, 2, 3 });
                 return false;
             });
         })) {
             assertNull(fetch(new URI("http://blocked.invalid/i2pseeds.su3")));
             assertEquals(0, temporary.list().length);
-            verify(fetches.constructed().get(0)).fetch();
+            verify(fetches.constructed().get(0)).fetch(45_000L, 420_000L, -1L);
         }
     }
 
