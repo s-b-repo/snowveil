@@ -1496,6 +1496,8 @@ class EstablishmentManager {
             return;
         if (data.length < (code == 0 ? 18 : 10) || DataHelper.fromLong(data, 0, 4) != nonce)
             return;
+        if (data.length < (code == 0 ? 18 : 10) || DataHelper.fromLong(data, 0, 4) != nonce)
+            return;
         OutboundEstablishState2 charlie2 = (OutboundEstablishState2) charlie;
         long token;
         if (code == 0) {
