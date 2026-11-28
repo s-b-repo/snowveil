@@ -1,0 +1,539 @@
+Buildfile: /tmp/i2p-consolidation-20261129/build.xml
+
+checkForGit:
+
+getGitRev:
+
+getReleaseNumber:
+     [echo] Release number: 2.14.1
+     [echo] API version:    0.9.71
+
+getBuildNumber:
+     [echo] Build number is 1
+
+setBuildTimestamp:
+
+disableManifestClasspath:
+
+buildProperties:
+     [echo] Ant: Apache Ant(TM) version 1.10.14 compiled on August 16 2023
+     [echo] JDK: Eclipse Adoptium 17.0.20.1 (OpenJDK Runtime Environment 17.0.20.1+1)
+     [echo] Building version 2.14.1-1 (revision 2c0ba9fac3f8d5418443ab0decbebad9dcdf5907)
+     [echo] Building for minimum Java version 17 release 17
+
+buildCore:
+
+depend:
+
+compile:
+
+bundle:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildrouter:
+
+depend:
+   [depend] Deleted 8 out of date files in 0 seconds
+
+dependVersion:
+
+compile:
+    [javac] Compiling 4 source files to /tmp/i2p-consolidation-20261129/router/java/build/obj
+    [javac] Ignoring source, target and bootclasspath as release has been set
+
+bundle:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/router/java/build/router.jar
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildSystray:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildDesktopGui:
+
+init:
+
+compile:
+
+bundle:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/desktopgui/dist/desktopgui.jar
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildJetty:
+
+builddep:
+
+ensureJettylib1:
+     [echo] Building with Jetty version 12.0.41
+
+mkJettylibdir:
+
+checkBundledJettyDigests:
+
+checkBundledJettyDigests1:
+
+fetchJettylib:
+
+verifyJettylib:
+
+extractJettylib:
+
+buildPatches:
+
+copyJettylib1A:
+
+copyJettylib1B:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/jetty/jettylib/jetty-extra.jar
+
+copyJettylib1C1:
+     [move] Moving 1 file to /tmp/i2p-consolidation-20261129/apps/jetty/jettylib
+      [jar] Updating jar: /tmp/i2p-consolidation-20261129/apps/jetty/jettylib/jetty-webapp.jar
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/jetty/jettylib/jetty-util.jar
+
+copyJettylib1C2:
+      [jar] Updating jar: /tmp/i2p-consolidation-20261129/apps/jetty/jettylib/jetty-util.jar
+
+copyJettylib1C:
+
+copyTomcatLib1:
+
+copyJettylib2:
+
+copyTomcatLib2:
+
+copyTomcatLib3:
+
+copyTomcatLib:
+
+copyJettylib:
+
+ensureJettylib:
+
+depend:
+   [depend] Deleted 20 out of date files in 0 seconds
+
+compile:
+    [javac] Compiling 12 source files to /tmp/i2p-consolidation-20261129/apps/jetty/build/obj
+    [javac] Ignoring source, target and bootclasspath as release has been set
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/jetty/jettylib/jetty-i2p.jar
+
+build:
+     [copy] Copying 3 files to /tmp/i2p-consolidation-20261129/build
+
+buildJrobin:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildRouterConsole:
+
+prepare:
+
+depend:
+   [depend] Deleted 40 out of date files in 0 seconds
+
+dependVersion:
+
+compile:
+    [javac] Compiling 31 source files to /tmp/i2p-consolidation-20261129/apps/routerconsole/java/build/obj
+    [javac] Ignoring source, target and bootclasspath as release has been set
+    [javac] /tmp/i2p-consolidation-20261129/apps/routerconsole/java/src/net/i2p/router/web/ConsolePasswordManager.java:170: warning: [deprecation] PROP_CRYPT in PasswordManager has been deprecated
+    [javac]         toDel.add(pfx + PROP_CRYPT);
+    [javac]                         ^
+    [javac] 1 warning
+
+bundle-news:
+
+bundle-countries:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar1:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/routerconsole/java/build/routerconsole.jar
+
+precompilejsp:
+
+warUpToDate:
+
+listChangedFiles2:
+
+war:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/apps/routerconsole/jsp
+      [war] Building war: /tmp/i2p-consolidation-20261129/apps/routerconsole/java/build/routerconsole.war
+   [delete] Deleting: /tmp/i2p-consolidation-20261129/apps/routerconsole/jsp/favicon.ico
+
+bundle:
+
+jar:
+
+buildMinistreaming:
+
+depend:
+
+compile:
+
+bundle:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildStreaming:
+
+builddep:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildImagegen:
+
+build:
+
+builddep:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+build:
+
+builddep:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+build:
+
+builddep:
+
+depend:
+
+compile:
+
+warUpToDate:
+
+listChangedFiles:
+
+war:
+      [war] Building war: /tmp/i2p-consolidation-20261129/apps/imagegen/imagegen/build/imagegen.war
+
+build:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildI2PTunnel:
+
+builddep:
+
+depend:
+
+compile:
+
+bundle-proxy:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+compileWeb:
+
+jarTempBeans:
+
+precompilejsp:
+
+bundle:
+
+warUpToDate:
+
+listChangedFiles2:
+
+war:
+
+build:
+
+buildAddressbook:
+
+init:
+
+depend:
+
+warUpToDate:
+
+compile:
+
+changes:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/addressbook/dist/addressbook.jar
+
+emptyWar:
+
+all:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+builddepSmall:
+
+buildSAM:
+
+depend:
+
+compile:
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+
+buildSusiMail:
+
+depend:
+   [depend] Deleted 28 out of date files in 0 seconds
+
+compile:
+    [javac] Compiling 12 source files to /tmp/i2p-consolidation-20261129/apps/susimail/src/WEB-INF/classes
+    [javac] Ignoring source, target and bootclasspath as release has been set
+
+bundle:
+
+warUpToDate:
+
+listChangedFiles:
+
+war:
+      [war] Building war: /tmp/i2p-consolidation-20261129/apps/susimail/susimail.war
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildSusiDNS:
+
+compile:
+
+verifylibtaglibs:
+
+precompilejsp:
+
+bundle:
+
+warUpToDate:
+
+listChangedFiles:
+
+war:
+
+all:
+
+buildI2PSnark:
+
+builddep:
+
+depend:
+   [depend] Deleted 4 out of date files in 0 seconds
+
+compile:
+    [javac] Compiling 2 source files to /tmp/i2p-consolidation-20261129/apps/i2psnark/java/build/obj
+    [javac] Ignoring source, target and bootclasspath as release has been set
+
+jarUpToDate:
+
+listChangedFiles:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/apps/i2psnark/java/build/i2psnark.jar
+
+bundle:
+
+warUpToDate:
+
+war:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildRouter:
+
+buildI2PControl:
+
+builddep:
+
+compile:
+
+listChangedFiles:
+
+war:
+      [war] Building war: /tmp/i2p-consolidation-20261129/apps/i2pcontrol/build/jsonrpc.war
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+builddep:
+
+jarSmall:
+
+jar:
+
+buildWEB:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+buildTools:
+
+depend:
+
+compile:
+
+jar:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/installer/tools/java/build/tools.jar
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/build
+
+bundleTranslationReport:
+      [jar] Updating jar: /tmp/i2p-consolidation-20261129/build/routerconsole.war
+     [echo] Translation status report bundled in routerconsole.war
+
+build2:
+
+build:
+
+settomcatprop:
+
+preplicenses-unlesspkg:
+
+preplicenses:
+
+prepgeoupdate-unlesspkg:
+
+prepgeoupdate:
+
+prepConsoleDocs:
+
+prepCertificates:
+     [java] **** WARNING: Cert pkg-temp/certificates/reseed/creativecowpat_at_mail.i2p.crt expires in 178d
+     [java] Found 37 valid certs, 0 bad certs, 1 about to expire certs
+
+prepRouterInfos:
+
+copyjetty-unlesspkg:
+     [copy] Copying 4 files to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+
+copyjetty-ifpkg:
+
+copyjetty:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+
+copytomcat-unlesspkg:
+     [copy] Copying 2 files to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+
+copyjstl-unlesspkg:
+
+copystandard-unlesspkg1:
+
+copystandard-unlesspkg2:
+
+copystandard-unlesspkg:
+
+copyflags-unlesspkg:
+
+copyflags:
+
+truncatehistory:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp
+
+preppkg-base:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/webapps
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/webapps
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/webapps
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/webapps
+
+prep-script-translation:
+
+bundle:
+
+preppkg-unix:
+
+preppkg-linux-x86:
+
+preppkg-linux-nonx86:
+
+preppkg-linux:
+
+jbigi-linux-only:
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/build/jbigi.jar
+
+buildWrapperJar:
+
+depend:
+
+compilePatches:
+
+jarUpToDate:
+
+jar:
+
+preppkg-linux-only:
+     [copy] Copying 1 file to /tmp/i2p-consolidation-20261129/pkg-temp/lib
+
+BUILD SUCCESSFUL
+Total time: 37 seconds

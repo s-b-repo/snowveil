@@ -1,0 +1,44 @@
+{
+  "name": "s-b-repo I2P all fixes",
+  "i2pVersion": "2.14.1-1",
+  "releaseTag": "s-b-repo-all-fixes-20261129",
+  "branch": "s-b-repo/all-fixes-20261129",
+  "createdAt": "2026-11-28T23:24:34.494372+00:00",
+  "repository": "https://github.com/s-b-repo/i2p.i2p",
+  "productionCommit": "2c0ba9fac3f8d5418443ab0decbebad9dcdf5907",
+  "upstreamBase": "4fb1931b90a4d3e1d48c7a91c9051a91f77280d6",
+  "shallowHistoryBoundary": "fa17f27fd3eb981621580f811b8a9de780a35af3",
+  "inventoriedBranches": 160,
+  "currentBranchesAccountedFor": 137,
+  "historyOnlySupersededBranches": [
+    "cybersec/unify-user-agent",
+    "deps/jetty-12.0.41"
+  ],
+  "downloadIntegrity": {
+    "importedCommitsVerifiedByGitSHA1": 209,
+    "newTreesVerifiedByGitSHA1": 190,
+    "newBlobsVerifiedByGitSHA1": 674
+  },
+  "dependencyVersions": {
+    "Jetty": "12.0.41",
+    "Tomcat": "9.0.123"
+  },
+  "validation": {
+    "junitTestsPassed": 734,
+    "standaloneNetworkingSuitesPassed": 25,
+    "webStackChecksPassed": 251,
+    "additionalSuitesPassed": 23,
+    "mailInstalledWarWorkflow": "passed",
+    "nativeBoundaryChecks": "passed",
+    "linuxBuild": "passed"
+  },
+  "integrationChanges": [
+    "Keep both tunnel frame and streaming packet reader entry points, validating nonzero buffer offsets.",
+    "Combine access-filter bounded disk queues with lifecycle cancellation and retry after I/O errors.",
+    "Retain unsigned ACK arithmetic and the protocol limit of 255 missing streaming sequence numbers.",
+    "Allow full-width hexadecimal HTTP chunk lengths while bounding the length line.",
+    "Keep tunnel plaintext payloads out of malformed-message diagnostics.",
+    "Update decoded reseed bound test mocks to exercise the host deadline, and restore the referenced tunnel regression from source commit 9c0a5807ae96481fdb67b46f6513f5efbd92d4a2."
+  ],
+  "validationScope": "Offline unit, parser, in-memory HTTP/mail, installed WAR and native sanitizer checks. No public I2P throughput measurement or native HTTP/3 handshake was performed."
+}

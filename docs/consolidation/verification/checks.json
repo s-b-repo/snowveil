@@ -1,0 +1,141 @@
+[
+  {
+    "name": "audit-unit",
+    "exit": 0,
+    "seconds": 0.37,
+    "log": "/tmp/i2p-import-20261129/audit-unit.log"
+  },
+  {
+    "name": "mail-security",
+    "exit": 0,
+    "seconds": 68.49,
+    "log": "/tmp/i2p-import-20261129/mail-recheck.log",
+    "note": "Passed on the sequential recheck, including the installed WAR workflow."
+  },
+  {
+    "name": "native-jbigi",
+    "exit": 0,
+    "seconds": 5.39,
+    "log": "/tmp/i2p-import-20261129/native-jbigi.log"
+  },
+  {
+    "name": "native-jcpuid",
+    "exit": 0,
+    "seconds": 2.51,
+    "log": "/tmp/i2p-import-20261129/native-jcpuid.log"
+  },
+  {
+    "name": "native-jre_environment",
+    "exit": 0,
+    "seconds": 0.83,
+    "log": "/tmp/i2p-import-20261129/native-jre_environment.log"
+  },
+  {
+    "name": "native-jvm_config",
+    "exit": 0,
+    "seconds": 1.17,
+    "log": "/tmp/i2p-import-20261129/native-jvm_config.log"
+  },
+  {
+    "name": "native-jvm_path",
+    "exit": 0,
+    "seconds": 0.72,
+    "log": "/tmp/i2p-import-20261129/native-jvm_path.log"
+  },
+  {
+    "name": "native-launcher_options",
+    "exit": 0,
+    "seconds": 0.73,
+    "log": "/tmp/i2p-import-20261129/native-launcher_options.log"
+  },
+  {
+    "name": "ntcp-key-logs",
+    "exit": 0,
+    "seconds": 0.07,
+    "log": "/tmp/i2p-import-20261129/ntcp-key-logs.log"
+  },
+  {
+    "name": "snark-bdecode",
+    "exit": 0,
+    "seconds": 5.41,
+    "log": "/tmp/i2p-import-20261129/snark-bdecode.log"
+  },
+  {
+    "name": "snark-catalog",
+    "exit": 0,
+    "seconds": 41.85,
+    "log": "/tmp/i2p-import-20261129/snark-catalog.log"
+  },
+  {
+    "name": "snark-discovery",
+    "exit": 0,
+    "seconds": 19.79,
+    "log": "/tmp/i2p-import-20261129/snark-discovery.log"
+  },
+  {
+    "name": "snark-downloads",
+    "exit": 0,
+    "seconds": 31.73,
+    "log": "/tmp/i2p-import-20261129/snark-downloads.log"
+  },
+  {
+    "name": "snark-frames",
+    "exit": 0,
+    "seconds": 34.58,
+    "log": "/tmp/i2p-import-20261129/snark-frames.log"
+  },
+  {
+    "name": "snark-handoff",
+    "exit": 0,
+    "seconds": 17.57,
+    "log": "/tmp/i2p-import-20261129/snark-handoff.log"
+  },
+  {
+    "name": "snark-lifecycle",
+    "exit": 0,
+    "seconds": 17.72,
+    "log": "/tmp/i2p-import-20261129/snark-lifecycle.log"
+  },
+  {
+    "name": "snark-nonces",
+    "exit": 0,
+    "seconds": 33.4,
+    "log": "/tmp/i2p-import-20261129/snark-nonces.log"
+  },
+  {
+    "name": "snark-notifications",
+    "exit": 0,
+    "seconds": 16.76,
+    "log": "/tmp/i2p-import-20261129/snark-notifications.log"
+  },
+  {
+    "name": "snark-origin",
+    "exit": 0,
+    "seconds": 17.37,
+    "log": "/tmp/i2p-import-20261129/snark-origin.log"
+  },
+  {
+    "name": "snark-ranges",
+    "exit": 0,
+    "seconds": 29.2,
+    "log": "/tmp/i2p-import-20261129/snark-ranges.log"
+  },
+  {
+    "name": "snark-tracker",
+    "exit": 0,
+    "seconds": 35.5,
+    "log": "/tmp/i2p-import-20261129/snark-tracker.log"
+  },
+  {
+    "name": "web-server",
+    "exit": 0,
+    "seconds": 22.45,
+    "log": "/tmp/i2p-import-20261129/web-server.log"
+  },
+  {
+    "name": "workflow-definitions",
+    "exit": 0,
+    "seconds": 0.17,
+    "log": "/tmp/i2p-import-20261129/workflow-definitions.log"
+  }
+]

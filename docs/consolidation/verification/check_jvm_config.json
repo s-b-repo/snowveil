@@ -1,0 +1,67 @@
+{
+  "source_sha256": "1a2dffa5a2694567a5a16a7f5d1f18e2f20f4b7a2ebb2901e9399739df39550c",
+  "compilation": {
+    "harness": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "cases": {
+    "normal": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "crlf": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "no-newline": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "name-only": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": "Warning: missing VM type on line 1 of `C:\\Java\\lib\\i386\\jvm.cfg'\n"
+    },
+    "blank": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "nul": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "fallback": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "missing": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "missing-speculative": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "max-jre": {
+      "exit_code": 0,
+      "stdout": "JVM_CONFIG_BOUNDS_PASS\n",
+      "stderr": ""
+    }
+  },
+  "limits": [
+    "Unchanged production function bodies with platform stubs on Linux; no complete Windows launcher is executed.",
+    "Address/undefined-behavior sanitizers are enabled; leak detection is disabled."
+  ],
+  "passed": true
+}

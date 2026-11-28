@@ -1,0 +1,210 @@
+{
+  "passed": true,
+  "compiled_sources": 1119,
+  "compilation": {
+    "exit_code": 0,
+    "stdout": "",
+    "stderr": "/tmp/i2p-consolidation-20261129/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMPrivateKeyParameters.java:122: warning: [dep-ann] deprecated item is not annotated with @Deprecated\n    public MLKEMPrivateKeyParameters getParametersWithFormat(int format)\n                                     ^\n/tmp/i2p-consolidation-20261129/router/java/src/org/bouncycastle/pqc/crypto/mlkem/MLKEMGenerator.java:34: warning: [dep-ann] deprecated item is not annotated with @Deprecated\n    public SecretWithEncapsulation internalGenerateEncapsulated(AsymmetricKeyParameter recipientKey, byte[] randBytes)\n                                   ^\nNote: Some input files use or override a deprecated API.\nNote: Recompile with -Xlint:deprecation for details.\n2 warnings\n",
+    "duration_seconds": 34.349
+  },
+  "tests": {
+    "UTF8ReaderRegression": {
+      "exit_code": 0,
+      "stdout": "PASS: SAM preserves supplementary Unicode\nPASS: SAM leaves the binary payload untouched\nPASS: SAM preserves ASCII and BMP Unicode\nCHECKS=3; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.178,
+      "compatibility_contracts": {}
+    },
+    "SOCKS5LengthRegression": {
+      "exit_code": 0,
+      "stdout": "PASS: SOCKS accepts 255-byte credentials\nPASS: SOCKS rejects a 256-byte username\nPASS: SOCKS rejects a 256-byte password\nPASS: SOCKS accepts a 255-byte hostname\nPASS: SOCKS rejects a 256-byte hostname\nCHECKS=5; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.169,
+      "compatibility_contracts": {}
+    },
+    "SubscriptionMetadataRegression": {
+      "exit_code": 0,
+      "stdout": "PASS: Addressbook keeps configuration keys case-insensitive\nPASS: Addressbook preserves an ETag for a mixed-case URL\nPASS: Addressbook preserves the last-fetched timestamp for a mixed-case URL\nCHECKS=3; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.435,
+      "compatibility_contracts": {}
+    },
+    "StreamingQueueRegression": {
+      "exit_code": 0,
+      "stdout": "ADMISSION_SHA256=4fd49f9bdb750657b15e232707d8a60711b26d00a9875aa77faf67a6480fa8ea\nSTREAM_CHECKS=512\n",
+      "stderr": "",
+      "duration_seconds": 0.444,
+      "compatibility_contracts": {
+        "ADMISSION_SHA256": true
+      }
+    },
+    "NTCPFrameBoundsRegression": {
+      "exit_code": 0,
+      "stdout": "WIRE_TRACE_SHA256=bb29226ba1777dae98dd23c1b940d051096f8a725607b676fffbf8a0fb525374\nFRAME_CHECKS=509; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 1.398,
+      "compatibility_contracts": {
+        "WIRE_TRACE_SHA256": true
+      }
+    },
+    "PacketOffsetRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=32; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.594,
+      "compatibility_contracts": {}
+    },
+    "HTTPRequestLogRegression": {
+      "exit_code": 0,
+      "stdout": "REQUEST_SHA256=26bf9ba204ea69c39c86b8ce3a3a1033238218c5f0d1ded1becf1763bba28cce\nCHECKS=3; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.284,
+      "compatibility_contracts": {
+        "REQUEST_SHA256": true
+      }
+    },
+    "NTCPPayloadLogRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=1; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.241,
+      "compatibility_contracts": {}
+    },
+    "HTTPPostLengthRegression": {
+      "exit_code": 0,
+      "stdout": "REQUEST_SHA256=a0ab27308d3305f1dacca1af1b10223deb44bdb001d11ac09b22c75193842acb\nCHECKS=4; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.284,
+      "compatibility_contracts": {
+        "REQUEST_SHA256": true
+      }
+    },
+    "HTTPChunkLengthRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=7; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.26,
+      "compatibility_contracts": {}
+    },
+    "LookaheadShortInputRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=5; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.244,
+      "compatibility_contracts": {}
+    },
+    "I2PSocketRequestLogRegression": {
+      "exit_code": 0,
+      "stdout": "REQUEST_SHA256=e21d8c36b94448c2e8bf2b44926e85cefd4c1b67607730c113f34f650299cffd\nCHECKS=1; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.29,
+      "compatibility_contracts": {
+        "REQUEST_SHA256": true
+      }
+    },
+    "HTTPRemainingLengthRegression": {
+      "exit_code": 0,
+      "stdout": "VALID_BODY_SHA256=194078fcea8deade9f6e37c3b41da417745ce942b453ca00c6d2657b68772106\nCHECKS=40; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.72,
+      "compatibility_contracts": {
+        "VALID_BODY_SHA256": true
+      }
+    },
+    "NTCPReadBufferRegression": {
+      "exit_code": 0,
+      "stdout": "Warning: NTP is disabled\nNTCP_READ_BUFFER_CHECKS=15; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.828,
+      "compatibility_contracts": {}
+    },
+    "EncryptedLeaseSetPrivacyRegression": {
+      "exit_code": 0,
+      "stdout": "ELS_PRIVACY_CHECKS=48; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 1.557,
+      "compatibility_contracts": {}
+    },
+    "JobQueueClockShiftRegression": {
+      "exit_code": 0,
+      "stdout": "Warning: NTP is disabled\nJOB_QUEUE_CLOCK_SHIFT_CHECKS=46; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.947,
+      "compatibility_contracts": {}
+    },
+    "TunnelBuildPrivacyRegression": {
+      "exit_code": 0,
+      "stdout": "Warning: NTP is disabled\nTUNNEL_BUILD_PRIVACY_CHECKS=121; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 1.679,
+      "compatibility_contracts": {}
+    },
+    "TunnelFragmentRegression": {
+      "exit_code": 0,
+      "stdout": "Warning: NTP is disabled\nTUNNEL_DELIVERY_SHA256=788d2f52053b0e7eaf3e4833adf0de38fecdbf0cfece9f3494ff4b240f15686a\nTUNNEL_FRAGMENT_CHECKS=254; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 1.184,
+      "compatibility_contracts": {
+        "TUNNEL_DELIVERY_SHA256": true
+      }
+    },
+    "TunnelShareAdmissionRegression": {
+      "exit_code": 0,
+      "stdout": "Warning - New context not replacing old one, you now have a second one\nWarning: NTP is disabled\nWarning: NTP is disabled\nTUNNEL_SHARE_ADMISSION_CHECKS=83; FAILURES=0\n",
+      "stderr": "ERROR - Cannot find I2P installation in /tmp/i2p-worker-java-79gbuon_/. - Will probably be just a router with no apps or console at all!\njava.lang.Exception: I did it\n\tat net.i2p.I2PAppContext.setGlobalContext(I2PAppContext.java:165)\n\tat net.i2p.I2PAppContext.<init>(I2PAppContext.java:348)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:115)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:101)\n\tat net.i2p.router.TunnelShareAdmissionRegression$QuietContext.<init>(TunnelShareAdmissionRegression.java:96)\n\tat net.i2p.router.TunnelShareAdmissionRegression.main(TunnelShareAdmissionRegression.java:17)\nWarning - More than one router in this JVM\n",
+      "duration_seconds": 0.952,
+      "compatibility_contracts": {}
+    },
+    "TunnelBuildAccountingRegression": {
+      "exit_code": 0,
+      "stdout": "Warning - New context not replacing old one, you now have a second one\nWarning: NTP is disabled\nWarning: NTP is disabled\nTUNNEL_BUILD_ACCOUNTING_CHECKS=214; FAILURES=0\n",
+      "stderr": "ERROR - Cannot find I2P installation in /tmp/i2p-worker-java-79gbuon_/. - Will probably be just a router with no apps or console at all!\njava.lang.Exception: I did it\n\tat net.i2p.I2PAppContext.setGlobalContext(I2PAppContext.java:165)\n\tat net.i2p.I2PAppContext.<init>(I2PAppContext.java:348)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:115)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:101)\n\tat net.i2p.router.tunnel.pool.TunnelBuildAccountingRegression$QuietContext.<init>(TunnelBuildAccountingRegression.java:152)\n\tat net.i2p.router.tunnel.pool.TunnelBuildAccountingRegression.main(TunnelBuildAccountingRegression.java:37)\nWarning - More than one router in this JVM\nWARNING: Resource name [libjcpuid-x86_64-linux.so] was not found\nWARNING: Resource name [libjcpuid-x86-linux.so] was not found\nWARNING: Native CPUID library jcpuid not loaded - will not be able to read CPU information using CPUID\n",
+      "duration_seconds": 1.557,
+      "compatibility_contracts": {}
+    },
+    "TunnelFrameIntegrityRegression": {
+      "exit_code": 0,
+      "stdout": "Warning: NTP is disabled\nTUNNEL_FRAME_INTEGRITY_CHECKS=386; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 1.042,
+      "compatibility_contracts": {}
+    },
+    "TunnelBuildSchedulerRegression": {
+      "exit_code": 0,
+      "stdout": "Warning - New context not replacing old one, you now have a second one\nWarning: NTP is disabled\nWarning: NTP is disabled\nSCHEDULER_SAMPLE name=fast requests fill available slots; built=13; elapsed_ms=1498\nSCHEDULER_SAMPLE name=existing requests count toward limit; built=2; elapsed_ms=712\nSCHEDULER_SAMPLE name=last available slot; built=1; elapsed_ms=1337\nSCHEDULER_SAMPLE name=full capacity waits; built=0; elapsed_ms=930\nSCHEDULER_SAMPLE name=do not build beyond demand; built=3; elapsed_ms=1190\nSCHEDULER_SAMPLE name=slow requests keep short batches; built=2; elapsed_ms=1763\nSCHEDULER_SAMPLE name=failed configuration does not consume a slot; built=13; elapsed_ms=506\nSCHEDULER_SAMPLE name=disconnected router does not build; built=0; elapsed_ms=972\nTUNNEL_BUILD_SCHEDULER_CHECKS=19; FAILURES=0\n",
+      "stderr": "ERROR - Cannot find I2P installation in /tmp/i2p-worker-java-79gbuon_/. - Will probably be just a router with no apps or console at all!\njava.lang.Exception: I did it\n\tat net.i2p.I2PAppContext.setGlobalContext(I2PAppContext.java:165)\n\tat net.i2p.I2PAppContext.<init>(I2PAppContext.java:348)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:115)\n\tat net.i2p.router.RouterContext.<init>(RouterContext.java:101)\n\tat net.i2p.router.tunnel.pool.TunnelBuildSchedulerRegression$QuietContext.<init>(TunnelBuildSchedulerRegression.java:169)\n\tat net.i2p.router.tunnel.pool.TunnelBuildSchedulerRegression.main(TunnelBuildSchedulerRegression.java:30)\nWarning - More than one router in this JVM\nWARNING: Resource name [libjcpuid-x86_64-linux.so] was not found\nWARNING: Resource name [libjcpuid-x86-linux.so] was not found\nWARNING: Native CPUID library jcpuid not loaded - will not be able to read CPU information using CPUID\n",
+      "duration_seconds": 11.79,
+      "compatibility_contracts": {}
+    },
+    "ZipCommentWindowRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=18; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.254,
+      "compatibility_contracts": {}
+    },
+    "ZipCommentBoundsRegression": {
+      "exit_code": 0,
+      "stdout": "CHECKS=35; FAILURES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.519,
+      "compatibility_contracts": {}
+    },
+    "NTCPKeyLogs": {
+      "exit_code": 0,
+      "stdout": "SECRET_LOG_SITES=0\n",
+      "stderr": "",
+      "duration_seconds": 0.07
+    }
+  },
+  "coverage": [
+    "core/java/src",
+    "router/java/src",
+    "apps/ministreaming/java/src",
+    "apps/streaming/java/src",
+    "apps/addressbook/java/src"
+  ],
+  "schema_version": 1,
+  "field": "regression",
+  "organization": "Cyber Sec"
+}

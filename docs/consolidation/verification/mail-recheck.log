@@ -1,0 +1,31 @@
+compile: exit 0
+regression: exit 0
+SUSIMAIL_SECURITY_CHECKS=111; FAILURES=0
+identity_regression: exit 0
+SUSIMAIL_IDENTITY_CHECKS=105; FAILURES=0
+protection_regression: exit 0
+SUSIMAIL_PROTECTION_CHECKS=130; FAILURES=0
+request_regression: exit 0
+SUSIMAIL_REQUEST_CHECKS=12; FAILURES=0
+normal_war_build: exit 0
+Buildfile: /tmp/i2p-consolidation-20261129/apps/susimail/build.xml
+
+depend:
+
+compile:
+
+bundle:
+
+warUpToDate:
+
+listChangedFiles:
+
+war:
+
+BUILD SUCCESSFUL
+Total time: 1 second
+install_regression: exit 0
+SUSIMAIL_INSTALL_CHECKS=33; FAILURES=0
+javascript_syntax: exit 0
+frame_regression: exit 0
+SUSIMAIL_FRAME_CHECKS=7; FAILURES=0

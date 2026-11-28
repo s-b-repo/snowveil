@@ -1,0 +1,47 @@
+{
+  "source_sha256": "23ad47166631556be1ccf036cc4de8a4cba3c39c51744ebf2aa0d6158686dce9",
+  "compilation": {
+    "harness": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "cases": {
+    "arguments": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "default": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "0": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "1": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "9": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "100": {
+      "exit_code": 0,
+      "stdout": "LAUNCHER_BOUNDS_PASS\n",
+      "stderr": ""
+    }
+  },
+  "limits": [
+    "Unchanged production function bodies with platform stubs on Linux; no complete Windows launcher is executed.",
+    "Address/undefined-behavior sanitizers are enabled; leak detection is disabled."
+  ],
+  "passed": true
+}

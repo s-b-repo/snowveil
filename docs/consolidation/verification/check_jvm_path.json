@@ -1,0 +1,57 @@
+{
+  "source_sha256": "3ed100eacbabd42152b517a477b9823b4e5b163fb056ff24c2e5387c8ef4930f",
+  "compilation": {
+    "harness": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "cases": {
+    "normal": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "custom": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "exact": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "small": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "zero": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "negative": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "large-jre": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    },
+    "large-custom": {
+      "exit_code": 0,
+      "stdout": "JVM_PATH_BOUNDS_PASS\n",
+      "stderr": ""
+    }
+  },
+  "limits": [
+    "Unchanged production function bodies with platform stubs on Linux; no complete Windows launcher is executed.",
+    "Address/undefined-behavior sanitizers are enabled; leak detection is disabled."
+  ],
+  "passed": true
+}

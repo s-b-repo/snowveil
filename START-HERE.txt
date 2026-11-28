@@ -1,0 +1,28 @@
+s-b-repo I2P - all current fixes
+I2P 2.14.1-1, consolidated on 29 November 2026
+
+This folder contains one combined source version from your i2p.i2p fork.
+All 137 current branch heads are accounted for in its local Git history.
+The 20 old Alpine image update branches are superseded by the current Debian
+Docker build. The old security audit and incomplete Blinding draft are kept
+under docs/consolidation/historical. See branches.json for every branch.
+
+Downloads in dist/:
+  i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar - compiled Linux installer
+  i2p_2.14.1-1_s-b-repo-all-fixes_source.zip - the combined source snapshot
+  SHA256SUMS - archive and installer checksums
+
+To install with Java 17 or newer:
+  java -jar dist/i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar -console
+
+To build the source with a JDK 17 and Ant installation:
+  ant preppkg-linux-only
+
+The package includes the router, console, I2PTunnel, I2PSnark and SusiMail.
+Opt-in features retain their branch defaults, including per-site destination
+isolation, HTTP/3, peer torrent sharing and mail TOTP.
+
+Validation: 734 JUnit tests, 25 standalone networking suites, 251 web-stack
+checks, all torrent suites, installed SusiMail workflow and native checks pass.
+Evidence and the branch inventory are under docs/consolidation/.
+These checks are offline and do not measure live I2P performance.

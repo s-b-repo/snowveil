@@ -1,0 +1,44 @@
+[0.013s][warning][perf,memops] Cannot use file /tmp/hsperfdata_<user>/3 because it is locked by another process (errno = 11)
+Buildfile: /tmp/i2p-consolidation-20261129/build.xml
+
+checkForGit:
+
+getGitRev:
+
+getReleaseNumber:
+     [echo] Release number: 2.14.1
+     [echo] API version:    0.9.71
+
+getBuildNumber:
+     [echo] Build number is 1
+
+setBuildTimestamp:
+
+disableManifestClasspath:
+
+buildProperties-oldjava:
+
+getIzpackNumber:
+     [echo] Release number: 2.14.1
+     [echo] install.xml version: 2.14.1
+
+izpack-patches:
+     [echo] *** WARNING ***
+     [echo] This build target uses IzPack 4.3.5 which is bundled for convenience but is very old and unsupported.
+     [echo] It requires Java JDK 13 or lower with pack200, it will fail with JDK 14 or higher.
+     [echo] While sufficient for local use, IzPack 5 is recommended to build installers for distribution.
+     [echo] For updating a local install, use the updater target instead, copy i2pupdate.zip to the install directory, and restart.
+     [echo] For IzPack 5, install it and use one of the installer5 targets.
+     [echo] See http://zzz.i2p/topics/3661 for help on installing IzPack 5.
+     [echo] JDK: Debian 11.0.31 (OpenJDK Runtime Environment 11.0.31+11-post-1-Debian)
+      [jar] Building jar: /tmp/i2p-consolidation-20261129/installer/lib/izpack/patches.jar
+
+installer-linux-oldjava:
+     [echo] *** WARNING ***  You must have run 'ant installer-linux' first
+   [izpack] Building installer jar: /tmp/i2p-consolidation-20261129/i2pinstall_2.14.1-1_linux-only.jar
+   [izpack] Copying 67 files into installer
+   [izpack] Merging 9 jars into installer
+   [izpack] Writing 2 Packs into installer
+
+BUILD SUCCESSFUL
+Total time: 18 seconds

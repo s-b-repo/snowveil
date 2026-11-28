@@ -1,0 +1,989 @@
+[
+  {
+    "branch": "ci/pr-jdk17-tests",
+    "head": "a4a96f9740f7de0b0c077741ba095258c953441c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a4a96f9740f7de0b0c077741ba095258c953441c",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/access-filter-write-queue",
+    "head": "222f8e751735e29d4c6b86fc30fc999df6b846f3",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/222f8e751735e29d4c6b86fc30fc999df6b846f3",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/audit-workers",
+    "head": "81dce82bf810e1619562b8c815e5370020b841b2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/81dce82bf810e1619562b8c815e5370020b841b2",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/compact-default-errors",
+    "head": "cb552702616602bee20d89a06a3f531cfc3cbf03",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cb552702616602bee20d89a06a3f531cfc3cbf03",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/console-connected-firewall",
+    "head": "e32f838a905a07e2c1b57cb21ec0b2b48b66d8e4",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e32f838a905a07e2c1b57cb21ec0b2b48b66d8e4",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/console-csp-base-uri",
+    "head": "f13b6341d68c1e2da4b5ba2fd2060886904302e2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/f13b6341d68c1e2da4b5ba2fd2060886904302e2",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/console-csp-nonce",
+    "head": "1734b5243101d3b7d992e5242267826c32a89e7e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1734b5243101d3b7d992e5242267826c32a89e7e",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/cpuid-jni-failures",
+    "head": "786d5a9bec5d910cea05f9399d7e652e8499da8e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/786d5a9bec5d910cea05f9399d7e652e8499da8e",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/default-site-redirect",
+    "head": "8ad0639805be5f94e834a6407cf2f8d74af89f00",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/8ad0639805be5f94e834a6407cf2f8d74af89f00",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/encrypted-leaseset-diagnostics",
+    "head": "62fdeb699dd2184dfe989e8d67ae8fe195911b56",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/62fdeb699dd2184dfe989e8d67ae8fe195911b56",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/fragment-slice-bounds",
+    "head": "bd4d1ae6908b2529685bc52df64ad97957168107",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/bd4d1ae6908b2529685bc52df64ad97957168107",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/http-chunk-line-bounds",
+    "head": "a95587744f2293c20cab4253b37d9d28a7569443",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a95587744f2293c20cab4253b37d9d28a7569443",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/http-post-byte-length",
+    "head": "ce9e607e01dd4758a641e0fed02f6fc7ea056c2c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/ce9e607e01dd4758a641e0fed02f6fc7ea056c2c",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/http-remaining-length",
+    "head": "63e9fd8de83438874f3ea749ca2fd6790cae399b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/63e9fd8de83438874f3ea749ca2fd6790cae399b",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/http-request-logs",
+    "head": "0d01fc813b67a6482d01715639a4d987e8facb06",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0d01fc813b67a6482d01715639a4d987e8facb06",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/httpclient-dest-isolation",
+    "head": "befd20063c345065f348ee6f00ea310819f2917f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/befd20063c345065f348ee6f00ea310819f2917f",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/httpproxy-block-cross-network",
+    "head": "d132388588a2be2269d70ebccafdeb67494e6380",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d132388588a2be2269d70ebccafdeb67494e6380",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/httpserver-dest-headers-optout",
+    "head": "93ad63e2ae791d4e346106829c96300ecb067665",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/93ad63e2ae791d4e346106829c96300ecb067665",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/httpserver-strip-version-headers",
+    "head": "ad08abea1489f8dce787c36a2e6719d9ac7c0353",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/ad08abea1489f8dce787c36a2e6719d9ac7c0353",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/i2p-http-request-logs",
+    "head": "4dfc4072588165dfe7319236c341e4ad01c4ee22",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/4dfc4072588165dfe7319236c341e4ad01c4ee22",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/jbigi-jni-failures",
+    "head": "85ab0853415b9c3cf3e5ad52e62c423741a19f53",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/85ab0853415b9c3cf3e5ad52e62c423741a19f53",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/job-clock-shift",
+    "head": "1a7c7d3595c31e8bc423eb73fdd907330160cf14",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1a7c7d3595c31e8bc423eb73fdd907330160cf14",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/launcher-config-lines",
+    "head": "c1cce2579107118217e19bcc9dcde486bbf8a40f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/c1cce2579107118217e19bcc9dcde486bbf8a40f",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/launcher-jre-environment",
+    "head": "2030f10e70b1f883db7aff25b14fb7ad97ee9e82",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/2030f10e70b1f883db7aff25b14fb7ad97ee9e82",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/launcher-jvm-path",
+    "head": "725eb81feea3027db0ecf5f73923139fe9a5948f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/725eb81feea3027db0ecf5f73923139fe9a5948f",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/launcher-option-argv",
+    "head": "2c3727c39fbca1a3d9706c6f704faa5ac8789122",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/2c3727c39fbca1a3d9706c6f704faa5ac8789122",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/lookahead-short-input",
+    "head": "a4f3577f98b24071f4d933b76ca3c7e077862eb8",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a4f3577f98b24071f4d933b76ca3c7e077862eb8",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/ntcp-frame-bounds",
+    "head": "7bedc15ad2bb194c8a85c386da8601f7043fb332",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7bedc15ad2bb194c8a85c386da8601f7043fb332",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/ntcp-key-logs",
+    "head": "d84fe3dbb2fc86ce32bdeb8d0d340aaa6dae9d54",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d84fe3dbb2fc86ce32bdeb8d0d340aaa6dae9d54",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/ntcp-payload-logs",
+    "head": "49cf359b18b0aec2396caed0217cc891cde294b2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/49cf359b18b0aec2396caed0217cc891cde294b2",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/ntcp-read-buffer-cleanup",
+    "head": "47121d7ad8b3b800a2458bb0e43373c38c792d65",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/47121d7ad8b3b800a2458bb0e43373c38c792d65",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/parallel-tunnel-restarts",
+    "head": "7c10c6d8ff2ba24fac9c847dcb08859d2c49d93d",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7c10c6d8ff2ba24fac9c847dcb08859d2c49d93d",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/responsive-default-help",
+    "head": "9274b4008aaafc9768e384bb64594545559d3090",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9274b4008aaafc9768e384bb64594545559d3090",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/sam-unicode",
+    "head": "788451f1c41b6dc3f0fa8cad75b7c26f8359e28a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/788451f1c41b6dc3f0fa8cad75b7c26f8359e28a",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/socks-field-lengths",
+    "head": "6bec0f32b3bfbe598a4c235df5ba248468e40479",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/6bec0f32b3bfbe598a4c235df5ba248468e40479",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/static-directory-defaults",
+    "head": "1f6bdfaa6d9ab6bfb5475d938e7d7a8446858cbd",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1f6bdfaa6d9ab6bfb5475d938e7d7a8446858cbd",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/static-response-headers",
+    "head": "d9670e1103f6aa7b0876f3f53b74ca5c6f688d2f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d9670e1103f6aa7b0876f3f53b74ca5c6f688d2f",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/streaming-packet-offset",
+    "head": "296e013560a5999e4d02bf136b4274c686cab45b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/296e013560a5999e4d02bf136b4274c686cab45b",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/subscription-url-case",
+    "head": "38171b7c1faf64eb3e61cf63e932c8010b00314e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/38171b7c1faf64eb3e61cf63e932c8010b00314e",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-bandwidth-range",
+    "head": "94482074e5c169a0f845a4cf62f8c8e5493b6a4c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/94482074e5c169a0f845a4cf62f8c8e5493b6a4c",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-build-accounting",
+    "head": "2bd2fde3a74678b8b633b8905e6f8187d8692489",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/2bd2fde3a74678b8b633b8905e6f8187d8692489",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-build-privacy",
+    "head": "fbc596bd350b22c3987d565acc965a67614be37a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/fbc596bd350b22c3987d565acc965a67614be37a",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-build-scheduling",
+    "head": "bd169b78d8cf236f3ff357b32775e39aaf0b7746",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/bd169b78d8cf236f3ff357b32775e39aaf0b7746",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-control-latency",
+    "head": "29273a6a45ca50e9a19202670d8cd2569e622de7",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/29273a6a45ca50e9a19202670d8cd2569e622de7",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-fragment-admission",
+    "head": "5fd23ab46827ab5727264d615a15a09e7f3e7402",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/5fd23ab46827ab5727264d615a15a09e7f3e7402",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-frame-integrity",
+    "head": "fadc9fbcc3fabeb6be801fa5f002e6aee1a27f8c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/fadc9fbcc3fabeb6be801fa5f002e6aee1a27f8c",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/tunnel-share-admission",
+    "head": "e26469054ca8bc49341295a2c00a1b24686098b0",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e26469054ca8bc49341295a2c00a1b24686098b0",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/unify-user-agent",
+    "head": "8c7be06b592abc35e7d454d8e4266616ce1c5d81",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/8c7be06b592abc35e7d454d8e4266616ce1c5d81",
+    "status": "superseded, history retained",
+    "reason": "The later per-request randomized User-Agent implementation is active; the earlier fixed User-Agent proposal is retained in history."
+  },
+  {
+    "branch": "cybersec/update-spoofed-ua-esr153",
+    "head": "da1f4ba80be63744847e5b9ca3527da02eafa6e6",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/da1f4ba80be63744847e5b9ca3527da02eafa6e6",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-01-jetty-dependencies-20261115",
+    "head": "a5000c3ea992993711b0fdf8259fb9cb3c2bbb6f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a5000c3ea992993711b0fdf8259fb9cb3c2bbb6f",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-02-origin-protection-20261115",
+    "head": "890d223d53be77ffa508c5a3f4d4b9bfbcebb940",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/890d223d53be77ffa508c5a3f4d4b9bfbcebb940",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-03-console-hosts-20261115",
+    "head": "9494d3c6d0f3d50bb24f65674a3b9f2b42a9b8b3",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9494d3c6d0f3d50bb24f65674a3b9f2b42a9b8b3",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-04-request-admission-20261115",
+    "head": "a576b1e8b18c77826bf27dade3325e11f0d8d700",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a576b1e8b18c77826bf27dade3325e11f0d8d700",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-05-site-tls-20261115",
+    "head": "09d9eec6591e0d09e78a013dc77e74ccbd8072a1",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/09d9eec6591e0d09e78a013dc77e74ccbd8072a1",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-06-async-access-log-20261115",
+    "head": "9394427935a39262895ce32611b315bfd661939a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9394427935a39262895ce32611b315bfd661939a",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-07-access-log-privacy-20261115",
+    "head": "a3c1e02db903a4512e4ec291ad469336e22835f6",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a3c1e02db903a4512e4ec291ad469336e22835f6",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-08-async-site-metadata-20261115",
+    "head": "3c573892fac5f5a7af0e908c56e5f3387edfb1bb",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/3c573892fac5f5a7af0e908c56e5f3387edfb1bb",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-09-console-graceful-stop-20261115",
+    "head": "532a7c43c2c9c7daadd59bbd45ec56d037b94c34",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/532a7c43c2c9c7daadd59bbd45ec56d037b94c34",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-10-optional-http3-20261115",
+    "head": "df1093d11e0c0337bc699b07f729bf8d82ca23ea",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/df1093d11e0c0337bc699b07f729bf8d82ca23ea",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-validation-20261115",
+    "head": "abee2b5627758cc55f37eb197a5f442701156405",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/abee2b5627758cc55f37eb197a5f442701156405",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-validation-base-20261115",
+    "head": "bebdb3aacca40d2e0eb46a7f253ff18835749b97",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/bebdb3aacca40d2e0eb46a7f253ff18835749b97",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/webserver-validation-live-20261115",
+    "head": "0b93cd96f26b0a5d0c544fa946e85f5f2ff5870c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0b93cd96f26b0a5d0c544fa946e85f5f2ff5870c",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/zip-comment-record-bounds",
+    "head": "8e2d73c060cd65fde9ff48563b3ce16f310ff722",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/8e2d73c060cd65fde9ff48563b3ce16f310ff722",
+    "status": "included"
+  },
+  {
+    "branch": "cybersec/zip-comment-window",
+    "head": "0b096c6847abaf823f3414b8a66194e734b147b8",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0b096c6847abaf823f3414b8a66194e734b147b8",
+    "status": "included"
+  },
+  {
+    "branch": "deps/jetty-12.0.41",
+    "head": "03cb8656f7566640d168a61e06ec619c3d2d099c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/03cb8656f7566640d168a61e06ec619c3d2d099c",
+    "status": "covered, history retained",
+    "reason": "The later web stack contains the same Jetty 12.0.41 upgrade with artifact verification and Debian alignment."
+  },
+  {
+    "branch": "deps/tomcat-9.0.123",
+    "head": "057f9f661596defa521dc8c62872b2b0a01aca61",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/057f9f661596defa521dc8c62872b2b0a01aca61",
+    "status": "included"
+  },
+  {
+    "branch": "fix/access-filter-refresh-recovery",
+    "head": "7b85e136f770764c8c9ccb7304e1add6f266af04",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7b85e136f770764c8c9ccb7304e1add6f266af04",
+    "status": "included"
+  },
+  {
+    "branch": "fix/access-filter-rule-diagnostics",
+    "head": "6a236442b8e10d84c5d0378271d743fe3b1b5ff5",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/6a236442b8e10d84c5d0378271d743fe3b1b5ff5",
+    "status": "included"
+  },
+  {
+    "branch": "fix/access-filter-startup",
+    "head": "cb30b40c685454d5b13c981c36e0962b6c59b120",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cb30b40c685454d5b13c981c36e0962b6c59b120",
+    "status": "included"
+  },
+  {
+    "branch": "fix/access-list-atomic-reload",
+    "head": "71feb2b21b6a12d8f889d3c1fa66bf19cf42870e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/71feb2b21b6a12d8f889d3c1fa66bf19cf42870e",
+    "status": "included"
+  },
+  {
+    "branch": "fix/chachapoly-state-validation",
+    "head": "0b373d82f95acc85050b4e3699f9bdf12b424060",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0b373d82f95acc85050b4e3699f9bdf12b424060",
+    "status": "included"
+  },
+  {
+    "branch": "fix/gradle-jdk17-tests",
+    "head": "d6815e270b1ccc85b4996dfaa2c9a649fb4ced18",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d6815e270b1ccc85b4996dfaa2c9a649fb4ced18",
+    "status": "included"
+  },
+  {
+    "branch": "fix/http-chunk-framing",
+    "head": "52dce259325285d8a6f74d1eaf47313a48597a15",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/52dce259325285d8a6f74d1eaf47313a48597a15",
+    "status": "included"
+  },
+  {
+    "branch": "fix/http-request-framing",
+    "head": "0c19b45af7e924c5eb88bf49f908f870a4d7f6e3",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0c19b45af7e924c5eb88bf49f908f870a4d7f6e3",
+    "status": "included"
+  },
+  {
+    "branch": "fix/http-response-header-values",
+    "head": "cd8b8369a3a086ba9194a333e35c89004d630a02",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cd8b8369a3a086ba9194a333e35c89004d630a02",
+    "status": "included"
+  },
+  {
+    "branch": "fix/i2psnark-empty-context-path",
+    "head": "8f0c1228a4468de61cb99613efd4a4bf00da7bbb",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/8f0c1228a4468de61cb99613efd4a4bf00da7bbb",
+    "status": "included"
+  },
+  {
+    "branch": "fix/i2ptunnel-proxy-auth-checkbox",
+    "head": "aa039226a2273500563f202ddc6aece91c959052",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/aa039226a2273500563f202ddc6aece91c959052",
+    "status": "included"
+  },
+  {
+    "branch": "fix/irc-dcc-and-build",
+    "head": "e0478775098a9ee03ebd6798a58af890a82abca2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e0478775098a9ee03ebd6798a58af890a82abca2",
+    "status": "included"
+  },
+  {
+    "branch": "fix/irc-dcc-resume-accept",
+    "head": "cbc1dcd26428f706ece2feacd466f97ed98e7ddd",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cbc1dcd26428f706ece2feacd466f97ed98e7ddd",
+    "status": "included"
+  },
+  {
+    "branch": "fix/irc-malformed-lines",
+    "head": "831c35802bcde2e7caf3ab7fb0f0e40158732daf",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/831c35802bcde2e7caf3ab7fb0f0e40158732daf",
+    "status": "included"
+  },
+  {
+    "branch": "fix/irc-untagged-dcc",
+    "head": "75f4734ae3510dc363e6c62d82301014c8c57c4c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/75f4734ae3510dc363e6c62d82301014c8c57c4c",
+    "status": "included"
+  },
+  {
+    "branch": "fix/irctunnel-dcc-and-build",
+    "head": "e0478775098a9ee03ebd6798a58af890a82abca2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e0478775098a9ee03ebd6798a58af890a82abca2",
+    "status": "included"
+  },
+  {
+    "branch": "fix/local-query-decoding",
+    "head": "5794fc2e04efbac15410bc926547df999baa7b33",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/5794fc2e04efbac15410bc926547df999baa7b33",
+    "status": "included"
+  },
+  {
+    "branch": "fix/noise-secret-diagnostics",
+    "head": "e8d991df1a8f4722e4326d3a61bd58d7d28d2568",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e8d991df1a8f4722e4326d3a61bd58d7d28d2568",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ntcp2-bounded-probe-drain",
+    "head": "66f5cef29b3b05610ffdf0e2eedad542787b85bd",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/66f5cef29b3b05610ffdf0e2eedad542787b85bd",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ntcp-address-selection",
+    "head": "1daed9dcd32ec3f6cec79d57f40fbc6319dbdd4d",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1daed9dcd32ec3f6cec79d57f40fbc6319dbdd4d",
+    "status": "included"
+  },
+  {
+    "branch": "fix/poly1305-clone-isolation",
+    "head": "10319f2149ec305beb6cffb16b1beb4724ac1e6f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/10319f2149ec305beb6cffb16b1beb4724ac1e6f",
+    "status": "included"
+  },
+  {
+    "branch": "fix/reseed-decoded-bounds",
+    "head": "c74c5766b4b94a9cd04454ec495fcafc84bb2bc5",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/c74c5766b4b94a9cd04454ec495fcafc84bb2bc5",
+    "status": "included"
+  },
+  {
+    "branch": "fix/reseed-host-deadline",
+    "head": "0621dc25aca912cb33de640bc50ce5e8353c5123",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0621dc25aca912cb33de640bc50ce5e8353c5123",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-ack-window-scan",
+    "head": "46006cf84b95074992c1c18c4a3423da7f0bb2b5",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/46006cf84b95074992c1c18c4a3423da7f0bb2b5",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-introducer-establishment",
+    "head": "b6bdc1646895d85385e04d239b022a65ddc3222e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/b6bdc1646895d85385e04d239b022a65ddc3222e",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-negotiated-versions",
+    "head": "ee5cb7e90710b12c2866fd4c7a9309b7c545b800",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/ee5cb7e90710b12c2866fd4c7a9309b7c545b800",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-peer-test-validation",
+    "head": "e37401eed1bf531929080bf283b582e687db3d8a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/e37401eed1bf531929080bf283b582e687db3d8a",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-relay-response-ordering",
+    "head": "d9b86f5bf58e55951752a00a1c7aeadaa95a0da3",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d9b86f5bf58e55951752a00a1c7aeadaa95a0da3",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-token-timeout-recovery",
+    "head": "0bf61e7e4895cc270f9d5d422eb56d97f8302455",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0bf61e7e4895cc270f9d5d422eb56d97f8302455",
+    "status": "included"
+  },
+  {
+    "branch": "fix/ssu2-unsigned-ack-numbers",
+    "head": "cc5221cb43d7d10514ce01326a17399cd6bcca01",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cc5221cb43d7d10514ce01326a17399cd6bcca01",
+    "status": "included"
+  },
+  {
+    "branch": "fix/streaming-accept-shutdown",
+    "head": "0e0e92866f8226523ea63b0c6c156dfbdbcee69a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0e0e92866f8226523ea63b0c6c156dfbdbcee69a",
+    "status": "included"
+  },
+  {
+    "branch": "fix/streaming-array-arguments",
+    "head": "177142d661ff179fd4d51c445d3eb377bff9442c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/177142d661ff179fd4d51c445d3eb377bff9442c",
+    "status": "included"
+  },
+  {
+    "branch": "fix/streaming-null-payloads",
+    "head": "a8a164453b27c17af1f9e0033203c3754c152e29",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a8a164453b27c17af1f9e0033203c3754c152e29",
+    "status": "included"
+  },
+  {
+    "branch": "fix/streaming-out-of-order-duplicates",
+    "head": "13bcb1da5f99ad084ea6ee969329e17d020145ec",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/13bcb1da5f99ad084ea6ee969329e17d020145ec",
+    "status": "included"
+  },
+  {
+    "branch": "fix/streaming-sequence-gap",
+    "head": "d4138ec77d1e152c4dd9e1e71e20c8be83b1a44d",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d4138ec77d1e152c4dd9e1e71e20c8be83b1a44d",
+    "status": "included"
+  },
+  {
+    "branch": "fix/transport-bid-fallback",
+    "head": "bf75e0ea2d887529e469535109a8959283c2fec5",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/bf75e0ea2d887529e469535109a8959283c2fec5",
+    "status": "included"
+  },
+  {
+    "branch": "fix/transport-outage-peer-bans",
+    "head": "ffff8f0b600dddcd5fc56a7a2314555d5ecb896b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/ffff8f0b600dddcd5fc56a7a2314555d5ecb896b",
+    "status": "included"
+  },
+  {
+    "branch": "fix/tunnel-transport-reachability",
+    "head": "653cf18f51b839bcce9cc5273cb64e6ea7f29bce",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/653cf18f51b839bcce9cc5273cb64e6ea7f29bce",
+    "status": "included"
+  },
+  {
+    "branch": "fix/udp-handshake-negotiation",
+    "head": "100ab897eff5092661798d4f92638089e9000238",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/100ab897eff5092661798d4f92638089e9000238",
+    "status": "included"
+  },
+  {
+    "branch": "fix/udp-nat-keepalives",
+    "head": "53e1333fac251b5dd3fac6521f6f5df68a28eb04",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/53e1333fac251b5dd3fac6521f6f5df68a28eb04",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/01-command-privacy-20261115",
+    "head": "fa9652d68094fa59352ca72951618a22096a2398",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/fa9652d68094fa59352ca72951618a22096a2398",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/02-cache-session-privacy-20261115",
+    "head": "53dbc9a1bba9917596f5a94564a29ec836d89ac6",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/53dbc9a1bba9917596f5a94564a29ec836d89ac6",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/03-message-sandbox-20261115",
+    "head": "c5290b77a66003588e16d16035fe5a7943c8e4aa",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/c5290b77a66003588e16d16035fe5a7943c8e4aa",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/04-zip-entry-names-20261115",
+    "head": "49b9ead9da3a80a04f0e0af6ea229c90ce255639",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/49b9ead9da3a80a04f0e0af6ea229c90ce255639",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/05-sender-integrity-20261115",
+    "head": "9ead03bdd533854f15fa63f6c9ca76bf475373f0",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9ead03bdd533854f15fa63f6c9ca76bf475373f0",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/06-font-phishing-20261115",
+    "head": "d6a50084be55ebced0fcae2fcb8e3c8304d06da9",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d6a50084be55ebced0fcae2fcb8e3c8304d06da9",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/07-protocol-flood-limits-20261115",
+    "head": "769259010fd53ffb2f00109eccfac77c8b46937b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/769259010fd53ffb2f00109eccfac77c8b46937b",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/08-request-validation-20261115",
+    "head": "7e90020f9e684c307fec11146c9a59988094a64e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7e90020f9e684c307fec11146c9a59988094a64e",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/09-encrypted-cache-20261115",
+    "head": "4f6f9e2e77441de7f512209f97c3aa12f8de7050",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/4f6f9e2e77441de7f512209f97c3aa12f8de7050",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/10-optional-totp-20261115",
+    "head": "a341ccf76805683cb55b5e9ca589ec1cf5cd308e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a341ccf76805683cb55b5e9ca589ec1cf5cd308e",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/11-private-spam-policy-20261115",
+    "head": "1c9685cf8f6087f361f0059a1fdf4400de86e85a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1c9685cf8f6087f361f0059a1fdf4400de86e85a",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/12-accessible-mail-ui-20261115",
+    "head": "276bf5d3e2e350508812d156ce3052fc0bb14140",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/276bf5d3e2e350508812d156ce3052fc0bb14140",
+    "status": "included"
+  },
+  {
+    "branch": "mail-security/13-global-settings-reauth-20261115",
+    "head": "0e488857524120b4fbd2fa3030bf859174947126",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0e488857524120b4fbd2fa3030bf859174947126",
+    "status": "included"
+  },
+  {
+    "branch": "master",
+    "head": "53002765a300547a2c663ac3c8d50a1b7c56cf1e",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/53002765a300547a2c663ac3c8d50a1b7c56cf1e",
+    "status": "source baseline",
+    "reason": "The fork default branch before its separate fixes."
+  },
+  {
+    "branch": "patch-1",
+    "head": "57a7df5ce6728894eba098fce381a60e55c79b33",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/57a7df5ce6728894eba098fce381a60e55c79b33",
+    "status": "historical audit archived",
+    "archive": "historical/historical-security-audit.txt",
+    "reason": "An audit of an earlier source revision, preserved as historical material rather than a statement about this combined version."
+  },
+  {
+    "branch": "perf/access-filter-bounded-history",
+    "head": "6b9352c5ce9360cf61dedbb5a39e2f6f0946af78",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/6b9352c5ce9360cf61dedbb5a39e2f6f0946af78",
+    "status": "included"
+  },
+  {
+    "branch": "perf/chacha20-redundant-block",
+    "head": "9901ffa28092784223d3ef21bb9bc27e6b3c33de",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9901ffa28092784223d3ef21bb9bc27e6b3c33de",
+    "status": "included"
+  },
+  {
+    "branch": "perf/gzip-lookahead-bulk-reads",
+    "head": "cca875b4ba2ac6d069997ad68549b260531c92de",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cca875b4ba2ac6d069997ad68549b260531c92de",
+    "status": "included"
+  },
+  {
+    "branch": "perf/streaming-receive-buffer",
+    "head": "a63985257f4cece0927db17f3fa2cabe9d345e1f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a63985257f4cece0927db17f3fa2cabe9d345e1f",
+    "status": "included"
+  },
+  {
+    "branch": "s-b-repo-patch-1",
+    "head": "221fc5aa9101fb52cb44ddb9bf29d6457ec1dfe4",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/221fc5aa9101fb52cb44ddb9bf29d6457ec1dfe4",
+    "status": "historical draft archived",
+    "archive": "historical/historical-blinding-draft.java.txt",
+    "reason": "The incomplete Blinding rewrite removes supported API methods and is preserved as a draft. Its old Alpine Docker update is superseded by the current Debian image."
+  },
+  {
+    "branch": "snark/application-lifecycle",
+    "head": "42e409eed0327ab8be75703eb50b46e86e0d2810",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/42e409eed0327ab8be75703eb50b46e86e0d2810",
+    "status": "included"
+  },
+  {
+    "branch": "snark/async-discovery",
+    "head": "081085ea0d5a965bc66c89c34147e281317b57df",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/081085ea0d5a965bc66c89c34147e281317b57df",
+    "status": "included"
+  },
+  {
+    "branch": "snark/bounded-bencode",
+    "head": "5991ea1aa96b168bad9098c8f693aa2f6cc0c553",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/5991ea1aa96b168bad9098c8f693aa2f6cc0c553",
+    "status": "included"
+  },
+  {
+    "branch": "snark/completion-notifications",
+    "head": "7334e6e7feb27397a20a3a21e665271f5d341c39",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7334e6e7feb27397a20a3a21e665271f5d341c39",
+    "status": "included"
+  },
+  {
+    "branch": "snark/console-torrent-handoff",
+    "head": "4f99a3a4ba553b247b95334ed81410ec386213d3",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/4f99a3a4ba553b247b95334ed81410ec386213d3",
+    "status": "included"
+  },
+  {
+    "branch": "snark/download-document-isolation",
+    "head": "826fc17c6008b37ef3b50a9b4760bb140d6832d7",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/826fc17c6008b37ef3b50a9b4760bb140d6832d7",
+    "status": "included"
+  },
+  {
+    "branch": "snark/invalid-http-ranges",
+    "head": "2bbb4880cc881365effe45bac74dd3bcc918bbf4",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/2bbb4880cc881365effe45bac74dd3bcc918bbf4",
+    "status": "included"
+  },
+  {
+    "branch": "snark/opt-in-peer-catalog",
+    "head": "c5d16b99fcf39b849da300c83a24037d37647a30",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/c5d16b99fcf39b849da300c83a24037d37647a30",
+    "status": "included"
+  },
+  {
+    "branch": "snark/peer-message-boundaries",
+    "head": "2932caae91b887c03f80e8d147bc16e3b014890f",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/2932caae91b887c03f80e8d147bc16e3b014890f",
+    "status": "included"
+  },
+  {
+    "branch": "snark/tracker-peer-api",
+    "head": "0cb0fbec8ecd16d99bc9abeb8f430b51ad40220c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/0cb0fbec8ecd16d99bc9abeb8f430b51ad40220c",
+    "status": "included"
+  },
+  {
+    "branch": "snark/web-session-nonces",
+    "head": "535b1bc16a183e0a7a84bbd8d799f76cf20ee2e8",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/535b1bc16a183e0a7a84bbd8d799f76cf20ee2e8",
+    "status": "included"
+  },
+  {
+    "branch": "snyk-fix-0cf903dd72aeaea180de294f5df86a28",
+    "head": "9b26664e9c02fd05973e82a500fc83457738cfe8",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9b26664e9c02fd05973e82a500fc83457738cfe8",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-1bf53848536889d0c2626d89fab8baf5",
+    "head": "634b46517ceadf9388e201e2b302edd4496e3d4c",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/634b46517ceadf9388e201e2b302edd4496e3d4c",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-2def31dafb7f7cf4d3a6be66ccd2bfe5",
+    "head": "9fcb6e9f161dba663140e6b0c57b979b74f3b745",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9fcb6e9f161dba663140e6b0c57b979b74f3b745",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-5d29d500f6faff4e6e19f9339c7785b1",
+    "head": "9dad6bb3050d1c1811b3967d3e6d0d3afe26eddf",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/9dad6bb3050d1c1811b3967d3e6d0d3afe26eddf",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-9fa23bf70ae5241274520825ec6926a1",
+    "head": "3bb22f71a4e6d8aa769787695a8fbe5b8a4d6477",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/3bb22f71a4e6d8aa769787695a8fbe5b8a4d6477",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-60a7cc11b6365d6b85fd96a0675f5d9f",
+    "head": "32d0482f5b13b401a953e365eda0b244162a2561",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/32d0482f5b13b401a953e365eda0b244162a2561",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-90e0b4bef840dd98a81388145c0f1a79",
+    "head": "a76d62792863129281f74941c99ec8f9276db593",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a76d62792863129281f74941c99ec8f9276db593",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-095c466406aba6c57f41fc06f8495295",
+    "head": "ac3ee066c33ef868a0bc36ed8213558c746d0cbf",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/ac3ee066c33ef868a0bc36ed8213558c746d0cbf",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-281a44eafed69c8869a0421e4c7bf8fa",
+    "head": "cf96f5e63130ab86571ece49350c787d0014dd77",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/cf96f5e63130ab86571ece49350c787d0014dd77",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-488a2a29cb21f5bfbae1d69736440904",
+    "head": "57504d07cc6f8cff29cfccb02bf272ad82ee62e1",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/57504d07cc6f8cff29cfccb02bf272ad82ee62e1",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-1517c9f92bc8bbf8f006e409ea5dda4f",
+    "head": "5c87465599999e6bdef5faae29e56386fa89270b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/5c87465599999e6bdef5faae29e56386fa89270b",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-a45ef0059c61327e498bcdc98e1eacc2",
+    "head": "1766f0244c56e7713ad836e672e8bd7d6332bdc7",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1766f0244c56e7713ad836e672e8bd7d6332bdc7",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-b5f3df07becc167e69f016b010f61259",
+    "head": "7a7d408d7d5a734dbd387c723e7b1de2b9cbf638",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/7a7d408d7d5a734dbd387c723e7b1de2b9cbf638",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-bbcd4631043dd8acb878e74b47cee7db",
+    "head": "aee7e454a8c7f1dc19b97c3f7ceb0cfc288dc0d2",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/aee7e454a8c7f1dc19b97c3f7ceb0cfc288dc0d2",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-c4a7e5ee3703a1fb0f2b14eaf8059f89",
+    "head": "1f4a073efba283cdcef2ab7bb49a01c65a16a353",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/1f4a073efba283cdcef2ab7bb49a01c65a16a353",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-c5ee491b1cb1a7d403bde50adfe8446b",
+    "head": "a3b348f904d3b4e5f5fcf8c1c85374eab09e6964",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/a3b348f904d3b4e5f5fcf8c1c85374eab09e6964",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-c66e313bfcbb98c3ef82bb254d7d1952",
+    "head": "fa183f533edc2dd5ee4726fb0240362013f1d3a4",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/fa183f533edc2dd5ee4726fb0240362013f1d3a4",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-c493461f92ca0f887549eaf61b076e39",
+    "head": "be9e4456fb81d02795a5c6aa66b1a4c85ea95a60",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/be9e4456fb81d02795a5c6aa66b1a4c85ea95a60",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-ce4bd9a02b1b0e4e44e87110d6e73c3a",
+    "head": "3e0b0a003bb5c8ccf36725dc12739bad5f6047cc",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/3e0b0a003bb5c8ccf36725dc12739bad5f6047cc",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "snyk-fix-e9ea75ce162fddca3fe5787f6dbb8606",
+    "head": "d45aaa01a508d7a9b31c78417577a9286e406a4b",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/d45aaa01a508d7a9b31c78417577a9286e406a4b",
+    "status": "superseded",
+    "reason": "Historical Alpine Docker image updates; the current source uses Debian trixie-slim and Java 21 for its Docker image."
+  },
+  {
+    "branch": "test/controlled-transport-recovery",
+    "head": "559b32611b0f519127cb78e1aa606a90d998df0a",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/559b32611b0f519127cb78e1aa606a90d998df0a",
+    "status": "included"
+  },
+  {
+    "branch": "test/nat-live-validation",
+    "head": "8d9751c795b8adddd43ac9d1be7fc168a73a90db",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/8d9751c795b8adddd43ac9d1be7fc168a73a90db",
+    "status": "included"
+  },
+  {
+    "branch": "validation/recovery-candidate-20261111",
+    "head": "828e8c31f5cb3e62fc7afa2f4377bcae40b54fb1",
+    "url": "https://github.com/s-b-repo/i2p.i2p/tree/828e8c31f5cb3e62fc7afa2f4377bcae40b54fb1",
+    "status": "included"
+  }
+]

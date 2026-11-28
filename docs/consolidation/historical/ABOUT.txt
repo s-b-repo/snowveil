@@ -1,0 +1,14 @@
+These are exact historical source files from the fork, retained for reference.
+They are not active production source in this combined version.
+
+historical-security-audit.txt:
+  branch patch-1, commit 57a7df5ce6728894eba098fce381a60e55c79b33
+  original path SECURITY.md, blob 3d3868e79d9bc7f40349c3544b703722e2861e47
+  The report discusses an earlier revision and contains historical claims.
+
+historical-blinding-draft.java.txt:
+  branch s-b-repo-patch-1, commit 221fc5aa9101fb52cb44ddb9bf29d6457ec1dfe4
+  original path core/java/src/net/i2p/crypto/Blinding.java
+  blob 95a66410d1172bf34252b8ee2246571ff01de795
+  This incomplete draft removes supported methods. The complete production
+  implementation is retained in core/java/src/net/i2p/crypto/Blinding.java.

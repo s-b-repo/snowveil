@@ -1,0 +1,37 @@
+{
+  "source_sha256": "f81ff5c6564b49e2ab4f84f52478253edb03569e64b5eb50d7940f46f06f88be",
+  "compilation": {
+    "harness": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "cases": {
+    "host-registers": {
+      "exit_code": 0,
+      "stdout": "JCPUID_HOST_CHECKS=4; FAILURES=0\n",
+      "stderr": ""
+    },
+    "class-failure": {
+      "exit_code": 0,
+      "stdout": "JCPUID_JNI_FAILURE_PASS\n",
+      "stderr": ""
+    },
+    "constructor-failure": {
+      "exit_code": 0,
+      "stdout": "JCPUID_JNI_FAILURE_PASS\n",
+      "stderr": ""
+    },
+    "allocation-failure": {
+      "exit_code": 0,
+      "stdout": "JCPUID_JNI_FAILURE_PASS\n",
+      "stderr": ""
+    }
+  },
+  "limits": [
+    "Actual x86 CPUID instructions and full production source, with controlled JNI callbacks.",
+    "Linux address/undefined-behavior sanitizers are enabled; leak detection is disabled."
+  ],
+  "passed": true
+}

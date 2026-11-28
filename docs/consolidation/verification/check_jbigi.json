@@ -1,0 +1,178 @@
+{
+  "source_sha256": "f3ab9881d32346ab6827d62ab3e0422a2b08c62f08fa931a88e3a2804ab06a51",
+  "compilation": {
+    "harness": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "jni_library": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    "fixture": {
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  },
+  "cases": {
+    "pow/ok": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/null-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/null-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/empty-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/empty-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/pin-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/pin-exp": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/pin-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/alloc-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "pow/pin-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/ok": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/null-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/null-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/empty-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/empty-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/pin-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/pin-exp": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/pin-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/alloc-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "ct/pin-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/ok": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/null-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/null-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/empty-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/empty-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/pin-mod": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/pin-base": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/alloc-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "inverse/pin-output": {
+      "exit_code": 0,
+      "stdout": "JBIGI_FAILURE_BOUNDARY_PASS\n",
+      "stderr": ""
+    },
+    "real-jni": {
+      "exit_code": 0,
+      "stdout": "NATIVE_VALID_SHA256=5b58e7a0a0d9651b2fb1b1e677828c9c2f8c0077a7a4d5e6db777fa7f904d9bb\nNATIVE_JNI_CHECKS=501; FAILURES=0\n",
+      "stderr": ""
+    }
+  },
+  "limits": [
+    "The full production C source links real GMP with controlled JNI callbacks for failure injection.",
+    "C harnesses use address/undefined-behavior sanitizers; the real-JVM shared library is uninstrumented. Leak detection is disabled."
+  ],
+  "native_valid_sha256": "5b58e7a0a0d9651b2fb1b1e677828c9c2f8c0077a7a4d5e6db777fa7f904d9bb",
+  "passed": true
+}
