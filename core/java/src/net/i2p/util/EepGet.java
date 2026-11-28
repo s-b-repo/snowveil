@@ -1273,7 +1273,8 @@ public class EepGet {
                 case '\r':
                     nl++;
                 default:
-                    if (buf.length() >= 16)
+                    // Allow 16 hexadecimal digits and the terminating CRLF.
+                    if (buf.length() >= 18)
                         throw new IOException("Invalid chunk length [" + buf + "]");
                     buf.append((char)cur);
             }

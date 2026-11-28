@@ -138,7 +138,7 @@ class MessageInputStream extends InputStream {
             // Check before the empty-payload and free-buffer shortcuts. Otherwise
             // a far-ahead sequence number can trigger an unbounded NACK scan and
             // a NACK list too large to encode in a streaming packet.
-            if (messageId > _highestReadyBlockId + Math.min(_maxWindowSize, MAX_MESSAGE_GAP)) {
+            if (messageId > _highestReadyBlockId + MAX_MESSAGE_GAP) {
                 if (_log.shouldWarn())
                     _log.warn("Dropping message " + messageId + ", too far ahead of " + _highestReadyBlockId);
                 return false;
