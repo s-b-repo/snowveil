@@ -608,7 +608,7 @@ class Packet {
      * Read the packet from the buffer and return
      * the number of bytes read.
      *
-     * @param buffer packet buffer containing the data, must start at index 0.
+     * @param buffer packet buffer containing the data
      * @param length how many bytes within the buffer past the offset are 
      *               part of the packet?
      *
@@ -616,11 +616,16 @@ class Packet {
      * @throws IndexOutOfBoundsException if the data is b0rked
      */
     public void readPacket(byte buffer[], int length) throws IllegalArgumentException {
-        if (buffer.length < length)
-            throw new IllegalArgumentException("len=" + buffer.length + " length=" + length);
+        readPacket(buffer, 0, length);
+    }
+
+    /** Read one packet from a validated slice of the supplied buffer. */
+    public void readPacket(byte[] buffer, int offset, int length) throws IllegalArgumentException {
+        if (buffer == null || offset < 0 || length < 0 || offset > buffer.length - length)
+            throw new IllegalArgumentException("Invalid packet slice: offset=" + offset + " length=" + length);
         if (length < 22) // min header size
             throw new IllegalArgumentException("Too small: len=" + buffer.length);
-        int cur = 0;
+        int cur = offset;
         setSendStreamId(DataHelper.fromLong(buffer, cur, 4));
         cur += 4;
         setReceiveStreamId(DataHelper.fromLong(buffer, cur, 4));
