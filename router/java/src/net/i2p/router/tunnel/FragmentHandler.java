@@ -135,26 +135,35 @@ class FragmentHandler {
      * sending the resulting I2NPMessages where necessary.  The received 
      * fragments are all verified.
      *
-     * @param preprocessed data must start at index 0
      * @return ok (false if corrupt)
      */
-    public boolean receiveTunnelMessage(byte preprocessed[], int length) {
-        boolean ok = verifyPreprocessed(preprocessed, length);
-        if (!ok) {
-            if (_log.shouldLog(Log.WARN))
-                _log.warn("Unable to verify preprocessed data (pre.length=" 
-                          + preprocessed.length + " len=" + length);
-            _cache.release(new ByteArray(preprocessed));
+    public boolean receiveTunnelMessage(byte[] preprocessed, int length) {
+        return receiveTunnelMessage(preprocessed, 0, length);
+    }
+
+    public boolean receiveTunnelMessage(byte preprocessed[], int offset, int length) {
+        if (preprocessed == null || length != TrivialPreprocessor.PREPROCESSED_SIZE ||
+            offset < 0 || offset > preprocessed.length - length) {
             _context.statManager().addRateData("tunnel.corruptMessage", 1);
             return false;
         }
-        int offset = HopProcessor.IV_LENGTH; // skip the IV
+        int end = offset + length;
+        boolean ok = verifyPreprocessed(preprocessed, offset, end);
+        if (!ok) {
+            if (_log.shouldLog(Log.WARN))
+                _log.warn("Unable to verify preprocessed data (pre.length=" 
+                          + preprocessed.length + " off=" +offset + " len=" + length);
+            releasePreprocessed(preprocessed);
+            _context.statManager().addRateData("tunnel.corruptMessage", 1);
+            return false;
+        }
+        offset += HopProcessor.IV_LENGTH; // skip the IV
         offset += 4; // skip the hash segment
         int padding = 0;
         while (preprocessed[offset] != (byte)0x00) {
             offset++; // skip the padding
-            if (offset >= TrivialPreprocessor.PREPROCESSED_SIZE) {
-                _cache.release(new ByteArray(preprocessed));
+            if (offset >= end) {
+                releasePreprocessed(preprocessed);
                 // padding-only message, this is allowed by the spec
                 return false;
             }
@@ -166,8 +175,8 @@ class FragmentHandler {
             //_log.debug("fragments: " + Base64.encode(preprocessed, offset, preprocessed.length-offset));
         }
         try {
-            while (offset < length) {
-                int off = receiveFragment(preprocessed, offset, length);
+            while (offset < end) {
+                int off = receiveFragment(preprocessed, offset, end);
                 if (off < 0) {
                     _context.statManager().addRateData("tunnel.corruptMessage", 1);
                     if (_log.shouldWarn())
@@ -210,9 +219,14 @@ class FragmentHandler {
             //
             // This is certainly interesting, to wrap the 1024-byte array in a new ByteArray
             // in order to put it in the pool, but it shouldn't cause any harm.
-            _cache.release(new ByteArray(preprocessed));
+            releasePreprocessed(preprocessed);
         }
         return true;
+    }
+
+    private static void releasePreprocessed(byte[] preprocessed) {
+        if (preprocessed.length == TrivialPreprocessor.PREPROCESSED_SIZE)
+            _cache.release(new ByteArray(preprocessed));
     }
     
     public int getCompleteCount() { return _completed.get(); }
@@ -229,9 +243,8 @@ class FragmentHandler {
      * payload are mixed up).  Later it may be worthwhile to explore optimizing
      * this.
      *
-     * @param preprocessed data must start at index 0
      */
-    private boolean verifyPreprocessed(byte preprocessed[], int length) {
+    private boolean verifyPreprocessed(byte preprocessed[], int offset, int length) {
         // ByteCache/ByteArray corruption detection
         //byte[] orig = new byte[length];
         //System.arraycopy(preprocessed, 0, orig, 0, length);
@@ -241,14 +254,14 @@ class FragmentHandler {
 
         // now we need to verify that the message was received correctly
         int paddingEnd = HopProcessor.IV_LENGTH + 4;
-        while (preprocessed[paddingEnd] != (byte)0x00) {
+        while (preprocessed[offset+paddingEnd] != (byte)0x00) {
             paddingEnd++;
-            if (paddingEnd >= length) {
+            if (offset+paddingEnd >= length) {
                 if (_log.shouldLog(Log.WARN))
-                    _log.warn("cannot verify, going past the end [len="
-                              + length + " paddingEnd="
+                    _log.warn("cannot verify, going past the end [off=" 
+                              + offset + " len=" + length + " paddingEnd=" 
                               + paddingEnd + " data: "
-                              + Base64.encode(preprocessed, 0, length));
+                              + Base64.encode(preprocessed, offset, length - offset));
                 return false;
             }
         }
@@ -256,9 +269,9 @@ class FragmentHandler {
         
         ByteArray ba = _validateCache.acquire(); // larger than necessary, but always sufficient
         byte preV[] = ba.getData();
-        int validLength = length - paddingEnd + HopProcessor.IV_LENGTH;
-        System.arraycopy(preprocessed, paddingEnd, preV, 0, validLength - HopProcessor.IV_LENGTH);
-        System.arraycopy(preprocessed, 0, preV, validLength - HopProcessor.IV_LENGTH, HopProcessor.IV_LENGTH);
+        int validLength = length - offset - paddingEnd + HopProcessor.IV_LENGTH;
+        System.arraycopy(preprocessed, offset + paddingEnd, preV, 0, validLength - HopProcessor.IV_LENGTH);
+        System.arraycopy(preprocessed, offset, preV, validLength - HopProcessor.IV_LENGTH, HopProcessor.IV_LENGTH);
         //if (_log.shouldLog(Log.DEBUG))
         //    _log.debug("endpoint IV: " + Base64.encode(preV, validLength - HopProcessor.IV_LENGTH, HopProcessor.IV_LENGTH));
         
@@ -266,14 +279,14 @@ class FragmentHandler {
         _context.sha().calculateHash(preV, 0, validLength, v, 0);
         _validateCache.release(ba);
         
-        boolean eq = DataHelper.eq(v, 0, preprocessed, HopProcessor.IV_LENGTH, 4);
+        boolean eq = DataHelper.eq(v, 0, preprocessed, offset + HopProcessor.IV_LENGTH, 4);
         if (!eq) {
             if (_log.shouldLog(Log.WARN)) {
-                _log.warn("Corrupt tunnel message - verification fails: " + Base64.encode(preprocessed, HopProcessor.IV_LENGTH, 4)
+                _log.warn("Corrupt tunnel message - verification fails: " + Base64.encode(preprocessed, offset+HopProcessor.IV_LENGTH, 4)
                            + " != " + Base64.encode(v, 0, 4));
                 _log.warn("No matching endpoint: # pad bytes: " + (paddingEnd-(HopProcessor.IV_LENGTH+4)-1)
-                           + " length=" + length + " paddingEnd=" + paddingEnd + ' '
-                           + Base64.encode(preprocessed, 0, length), new Exception("trace"));
+                           + " offset=" + offset + " length=" + length + " paddingEnd=" + paddingEnd + ' '
+                           + Base64.encode(preprocessed, offset, length - offset), new Exception("trace"));
             }
         }
         SimpleByteCache.release(v);
