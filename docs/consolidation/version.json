@@ -5,7 +5,7 @@
   "branch": "s-b-repo/all-fixes-20261129",
   "createdAt": "2026-11-28T23:24:34.494372+00:00",
   "repository": "https://github.com/s-b-repo/i2p.i2p",
-  "productionCommit": "2c0ba9fac3f8d5418443ab0decbebad9dcdf5907",
+  "productionCommit": "054848cb1ba23c7e7f55040a486bf9cd2cf2ec94",
   "upstreamBase": "4fb1931b90a4d3e1d48c7a91c9051a91f77280d6",
   "shallowHistoryBoundary": "fa17f27fd3eb981621580f811b8a9de780a35af3",
   "inventoriedBranches": 160,
@@ -30,7 +30,8 @@
     "additionalSuitesPassed": 23,
     "mailInstalledWarWorkflow": "passed",
     "nativeBoundaryChecks": "passed",
-    "linuxBuild": "passed"
+    "linuxBuild": "passed",
+    "packagedNativeJniChecksPassed": 501
   },
   "integrationChanges": [
     "Keep both tunnel frame and streaming packet reader entry points, validating nonzero buffer offsets.",
@@ -40,5 +41,70 @@
     "Keep tunnel plaintext payloads out of malformed-message diagnostics.",
     "Update decoded reseed bound test mocks to exercise the host deadline, and restore the referenced tunnel regression from source commit 9c0a5807ae96481fdb67b46f6513f5efbd92d4a2."
   ],
-  "validationScope": "Offline unit, parser, in-memory HTTP/mail, installed WAR and native sanitizer checks. No public I2P throughput measurement or native HTTP/3 handshake was performed."
+  "validationScope": "Offline unit, parser, in-memory HTTP/mail, installed WAR and native sanitizer checks. No public I2P throughput measurement or native HTTP/3 handshake was performed.",
+  "nativePackage": {
+    "target": "linux-x86_64",
+    "productionCommit": "054848cb1ba23c7e7f55040a486bf9cd2cf2ec94",
+    "gmpLinkage": "libgmp.so.10",
+    "commands": [
+      [
+        "gcc",
+        "-std=gnu11",
+        "-O2",
+        "-fPIC",
+        "-fstack-protector-strong",
+        "-shared",
+        "-Wl,-z,relro,-z,now",
+        "-I$JAVA_HOME/include",
+        "-I$JAVA_HOME/include/linux",
+        "-I/tmp/i2p-consolidation-20261129/core/c/jbigi/jbigi/include",
+        "/tmp/i2p-consolidation-20261129/core/c/jbigi/jbigi/src/jbigi.c",
+        "-lgmp",
+        "-o",
+        "/tmp/i2p-import-20261129/native-release/libjbigi.so"
+      ],
+      [
+        "gcc",
+        "-std=gnu11",
+        "-O2",
+        "-fPIC",
+        "-fstack-protector-strong",
+        "-shared",
+        "-Wl,-z,relro,-z,now",
+        "-I$JAVA_HOME/include",
+        "-I$JAVA_HOME/include/linux",
+        "-I/tmp/i2p-consolidation-20261129/core/c/jcpuid/include",
+        "/tmp/i2p-consolidation-20261129/core/c/jcpuid/src/jcpuid.c",
+        "-o",
+        "/tmp/i2p-import-20261129/native-release/libjcpuid.so"
+      ]
+    ],
+    "jbigiSha256": "f62f98a29a2db9a1cf586d7c0104cef8986146ee97fc5f107b69a2f4dc7b3725",
+    "jcpuidSha256": "a80cdfbc27f2421866fe296d448e5941c7eb9a342fd85ee734241491f29ec6f1",
+    "replacedResources": [
+      "installer/lib/jbigi/libjbigi-linux-zen_64.so",
+      "installer/lib/jbigi/libjbigi-linux-zen2_64.so",
+      "installer/lib/jbigi/libjbigi-linux-steamroller_64.so",
+      "installer/lib/jbigi/libjbigi-linux-skylake_64.so",
+      "installer/lib/jbigi/libjbigi-linux-pentium4_64.so",
+      "installer/lib/jbigi/libjbigi-linux-none_64.so",
+      "installer/lib/jbigi/libjbigi-linux-nano_64.so",
+      "installer/lib/jbigi/libjbigi-linux-k10_64.so",
+      "installer/lib/jbigi/libjbigi-linux-coreisbr_64.so",
+      "installer/lib/jbigi/libjbigi-linux-coreihwl_64.so",
+      "installer/lib/jbigi/libjbigi-linux-coreibwl_64.so",
+      "installer/lib/jbigi/libjbigi-linux-corei_64.so",
+      "installer/lib/jbigi/libjbigi-linux-core2_64.so",
+      "installer/lib/jbigi/libjbigi-linux-bulldozer_64.so",
+      "installer/lib/jbigi/libjbigi-linux-bobcat_64.so",
+      "installer/lib/jbigi/libjbigi-linux-atom_64.so",
+      "installer/lib/jbigi/libjcpuid-x86_64-linux.so"
+    ],
+    "checks": {
+      "jni": 501,
+      "failures": 0,
+      "cpuidLoad": "passed"
+    },
+    "otherArchitectures": "Native libraries for other architectures retain their upstream builds; the modified C sources are included for rebuilding."
+  }
 }

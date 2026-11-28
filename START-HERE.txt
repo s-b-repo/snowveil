@@ -8,9 +8,13 @@ Docker build. The old security audit and incomplete Blinding draft are kept
 under docs/consolidation/historical. See branches.json for every branch.
 
 Downloads in dist/:
-  i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar - compiled Linux installer
+  i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar - compiled Linux x86_64 installer
   i2p_2.14.1-1_s-b-repo-all-fixes_source.zip - the combined source snapshot
   SHA256SUMS - archive and installer checksums
+
+The Linux x86_64 native libraries include the JNI fixes and require
+libgmp.so.10 (the libgmp10 package on Debian/Kali). Other architectures
+retain upstream native binaries; their modified C sources are included.
 
 To install with Java 17 or newer:
   java -jar dist/i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar -console

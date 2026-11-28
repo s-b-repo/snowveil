@@ -1,0 +1,50 @@
+Native library search path: /tmp/i2p-import-20261129/native-release
+Found native library: /tmp/i2p-import-20261129/native-release/libjcpuid.so
+JCPUID Version: 3
+**CPUInfo**
+CPU Name:     12th Gen Intel(R) Core(TM) i5-1235U
+CPU Vendor:   GenuineIntel
+CPU Family:   6
+CPU Model:    154 (0x9a)
+CPU Stepping: 4
+CPU Flags (EDX):      0xbfebfbff
+CPU Flags (ECX):      0x7ffafbff
+CPU Ext. Info. (EDX): 0x2c100800
+CPU Ext. Info. (ECX): 0x121
+CPU Ext. Feat. (EBX): 0x239c27eb
+CPU Ext. Feat. (ECX): 0x984007bc
+
+**More CPUInfo**
+CPU model name: Kaby Lake Core i3/i5/i7
+CPU has MMX:    true
+CPU has SSE:    true
+CPU has SSE2:   true
+CPU has SSE3:   true
+CPU has SSE4.1: true
+CPU has SSE4.2: true
+CPU has SSE4A:  false
+CPU has AES-NI: true
+CPU has AVX:    true
+CPU has AVX2:   true
+CPU has AVX512: false
+CPU has ADX:    true
+CPU has TBM:    false
+CPU has BMI1:   true
+CPU has BMI2:   true
+CPU has FMA3:   true
+CPU has MOVBE:  true
+CPU has ABM:    true
+
+**Intel-info**
+Is PII-compatible:       true
+Is PIII-compatible:      true
+Is PIV-compatible:       true
+Is Atom-compatible:      false
+Is Pentium M compatible: true
+Is Core2-compatible:     true
+Is Corei-compatible:     true
+Is Sandy-compatible:     true
+Is Ivy-compatible:       true
+Is Haswell-compatible:   true
+Is Broadwell-compatible: true
+Is Skylake-compatible:   false
