@@ -58,6 +58,7 @@ import net.i2p.router.startup.WorkingDir;
 import net.i2p.router.sybil.Analysis;
 import net.i2p.router.tasks.*;
 import net.i2p.router.transport.FIFOBandwidthLimiter;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.transport.UPnPScannerCallback;
 import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.transport.udp.UDPTransport;
@@ -1352,6 +1353,10 @@ public class Router implements RouterClock.ClockShiftListener {
         //if ( (ri != null) && (ri.isHidden()) )
         //    return true;
         if (_context.getBooleanProperty(PROP_HIDDEN))
+            return true;
+        // A bridge client has no address and connects only to its bridges:
+        // do not publish our RouterInfo or accept participating tunnels.
+        if (I2PBridges.isBridgeClient(_context))
             return true;
         String h = _context.getProperty(PROP_HIDDEN_HIDDEN);
         if (h != null)

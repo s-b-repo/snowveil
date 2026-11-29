@@ -1,0 +1,98 @@
+{
+ "date": "2026-11-29",
+ "setup": "bridge (i2np.ntcp.bridge=true, hostname 127.0.0.1) and bridge-only client on one host, both on the public I2P network",
+ "finalClient": {
+  "routerJarSha256": "b10160842c65fda7730b1425c95af03046ad4910113e854a95d955ac92599af8",
+  "passed": true,
+  "checks": {
+   "artifactHashesRecorded": true,
+   "artifactHashesMatch": true,
+   "processExitedSuccessfully": true,
+   "durationCompleted": true,
+   "shutdownCompleted": true,
+   "successfulRoundtrips": true,
+   "twoHopTunnelsBothDirections": true,
+   "bridgeNoUdpTransport": true,
+   "bridgeNoPublishedAddress": true,
+   "bridgeClientOnlyBridgeConnections": true,
+   "bridgeClientConnectedToBridge": true,
+   "bridgeClientHidden": true,
+   "bridgeClientNoDirectPeerSockets": true,
+   "externalWatchNoDirectSockets": true
+  },
+  "evidence": {
+   "jarSha256": {
+    "i2p.jar": "41a8102957e1bfb600e4ceaa5de04109219dcc8f31a0e7c2eb6df79b6d631c02",
+    "router.jar": "b10160842c65fda7730b1425c95af03046ad4910113e854a95d955ac92599af8"
+   },
+   "durationSeconds": 840,
+   "elapsedSeconds": 855,
+   "successfulRoundtrips": 205,
+   "twoHopSamplesBothDirections": 52,
+   "maxConnectionsToBridges": 1,
+   "externalSocketWatch": {
+    "samples": 2795,
+    "errors": 0,
+    "loopbackTcpPeerPorts": [
+     "24768"
+    ],
+    "directTcpPeers": 0,
+    "i2pPortUdpBound": false
+   }
+  },
+  "firstTwoHopBothDirectionsSecond": 90,
+  "knownRoutersFirstSample": 8,
+  "knownRoutersEnd": 87,
+  "reseedServersContacted": 0
+ },
+ "firstClientBeforeInboundFixes": {
+  "routerJarSha256": "88926ffb40c3b88a44c17f039f9d8e0980e67da81a752166d08ca97afa9a8cba",
+  "passed": false,
+  "failures": [
+   "twoHopTunnelsBothDirections"
+  ],
+  "successfulRoundtrips": 43,
+  "twoHopSamplesBothDirections": 0,
+  "externalSocketWatch": {
+   "samples": 2147,
+   "errors": 0,
+   "loopbackTcpPeerPorts": [
+    "24760"
+   ],
+   "directTcpPeers": 0,
+   "i2pPortUdpBound": false
+  }
+ },
+ "firstBridgeServer": {
+  "routerJarSha256": "88926ffb40c3b88a44c17f039f9d8e0980e67da81a752166d08ca97afa9a8cba",
+  "passed": true,
+  "checks": {
+   "bridgeNoUdpTransport": true,
+   "bridgeNoPublishedAddress": true,
+   "bridgeServerWroteLine": true,
+   "bridgeServerServedClient": true
+  },
+  "successfulRoundtrips": 95,
+  "maxInboundConnections": 1
+ },
+ "fixesFoundByLiveRuns": [
+  "inbound tunnels: hop before the bridge must be a router the bridge is connected to (neighbor advertisement)",
+  "tunnel diversity rule excluded the bridge, which is in every tunnel by design",
+  "checkTunnel rejected neighbor-to-bridge links and blamed the bridge",
+  "bridge per-peer build throttles applied to its own clients"
+ ],
+ "finalBridgeServer": {
+  "sameBuildAsFinalClient": true,
+  "passed": true,
+  "checks": {
+   "bridgeNoUdpTransport": true,
+   "bridgeNoPublishedAddress": true,
+   "bridgeServerWroteLine": true,
+   "bridgeServerServedClient": true
+  },
+  "elapsedSeconds": 1261,
+  "successfulRoundtrips": 117,
+  "twoHopSamplesBothDirections": 84,
+  "maxParticipatingTunnels": 37
+ }
+}

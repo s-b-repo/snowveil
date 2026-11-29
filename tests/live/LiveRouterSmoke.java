@@ -33,6 +33,7 @@ import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
 import net.i2p.router.TunnelInfo;
 import net.i2p.router.transport.Transport;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.transport.ntcp.NTCPConnection;
 import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.tunnel.pool.TunnelPool;
@@ -56,22 +57,26 @@ public final class LiveRouterSmoke {
         "ntcp.proxyTargetUnreachable", "ntcp.outboundEstablishFailed", "ntcp.failsafeWrites"
     };
     private static final List<String> MODES =
-        List.of("normal", "firewalled", "ssu2-only", "ntcp2-only", "ntcp2-proxy");
+        List.of("normal", "firewalled", "ssu2-only", "ntcp2-only", "ntcp2-proxy", "bridge-server", "bridge-client");
 
     public static void main(String[] args) throws Exception {
         if (args.length < 2 || args.length > 6)
             throw new IllegalArgumentException("Usage: LiveRouterSmoke REPO RUNTIME [SECONDS=720] [PORT=24741] " +
-                                               "[normal|firewalled|ssu2-only|ntcp2-only|ntcp2-proxy] [PROXY]");
+                                               "[normal|firewalled|ssu2-only|ntcp2-only|ntcp2-proxy|bridge-server|bridge-client]" +
+                                               " [PROXY | BRIDGE-LINE-FILE]");
         Path repo = Path.of(args[0]).toAbsolutePath();
         Path runtime = Path.of(args[1]).toAbsolutePath();
         int duration = args.length > 2 ? Integer.parseInt(args[2]) : 720;
         int port = args.length > 3 ? Integer.parseInt(args[3]) : 24741;
         String mode = args.length > 4 ? args[4] : "normal";
-        String proxy = args.length > 5 ? args[5] : null;
+        String extra = args.length > 5 ? args[5] : null;
+        boolean needsExtra = mode.equals("ntcp2-proxy") || mode.equals("bridge-client");
         if (duration < 30 || duration > 3600 || port < 1024 || port > 65535 || !MODES.contains(mode) ||
-            mode.equals("ntcp2-proxy") != (proxy != null))
-            throw new IllegalArgumentException("Invalid duration, port or mode, or proxy without ntcp2-proxy mode");
-        prepare(repo, runtime, port, mode, proxy);
+            needsExtra != (extra != null))
+            throw new IllegalArgumentException("Invalid duration, port or mode, or a proxy/bridge argument with the wrong mode");
+        String proxy = mode.equals("ntcp2-proxy") ? extra : null;
+        String bridges = mode.equals("bridge-client") ? Files.readString(Path.of(extra)).replaceAll("(?m)^#.*$", "").trim() : null;
+        prepare(repo, runtime, port, mode, proxy, bridges);
         System.setProperty("I2P_DISABLE_OUTPUT_OVERRIDE", "true");
         Properties env = new Properties();
         for (String kind : new String[] { "base", "config", "router", "app", "log", "pid" })
@@ -125,7 +130,7 @@ public final class LiveRouterSmoke {
         System.exit(0);
     }
 
-    private static void prepare(Path repo, Path runtime, int port, String mode, String proxy) throws IOException {
+    private static void prepare(Path repo, Path runtime, int port, String mode, String proxy, String bridges) throws IOException {
         Path marker = runtime.resolve("LIVE-ROUTER-SMOKE");
         if (Files.exists(runtime) && !Files.exists(marker)) {
             try (var entries = Files.list(runtime)) {
@@ -181,6 +186,24 @@ public final class LiveRouterSmoke {
             config.setProperty("i2np.ntcp.autoip", "true");
         } else {
             config.remove(NTCPTransport.PROP_PROXY);
+        }
+        config.remove(I2PBridges.PROP_BRIDGE);
+        config.remove(I2PBridges.PROP_BRIDGES);
+        if (mode.equals("bridge-server")) {
+            // An unlisted bridge on this host for a local client. UDP and automatic
+            // addresses stay requested, to show that bridge mode alone turns them off.
+            // It must relay its clients' tunnels.
+            config.setProperty(I2PBridges.PROP_BRIDGE, "true");
+            config.setProperty(NTCPTransport.PROP_I2NP_NTCP_HOSTNAME, "127.0.0.1");
+            config.setProperty(NTCPTransport.PROP_I2NP_NTCP_PORT, Integer.toString(port));
+            config.setProperty("i2np.udp.enable", "true");
+            config.setProperty("i2np.ntcp.autoip", "true");
+            config.setProperty("router.sharePercentage", "80");
+            config.setProperty("router.maxParticipatingTunnels", "200");
+        } else if (bridges != null) {
+            config.setProperty(I2PBridges.PROP_BRIDGES, bridges);
+            config.setProperty("i2np.udp.enable", "true");
+            config.setProperty("i2np.ntcp.autoip", "true");
         }
         config.setProperty("router.inboundPool.length", "2");
         config.setProperty("router.inboundPool.lengthVariance", "0");
@@ -285,6 +308,28 @@ public final class LiveRouterSmoke {
             n.put("nonLoopbackSockets", nonLoopbackSockets);
             n.put("transportPresent", ntcp != null);
             sample.put("ntcp", n);
+        }
+        {
+            // I2P bridges: client connections must all be to configured bridges
+            Set<Hash> bridgeHashes = I2PBridges.getBridgeHashes(context);
+            int toBridges = 0, toOthers = 0;
+            if (ntcp != null) {
+                for (NTCPConnection con : ntcp.getPeers()) {
+                    if (con.getRemotePeer() == null)
+                        continue;
+                    if (bridgeHashes.contains(con.getRemotePeer().calculateHash()))
+                        toBridges++;
+                    else
+                        toOthers++;
+                }
+            }
+            Map<String, Object> b = new LinkedHashMap<String, Object>();
+            b.put("configuredBridges", bridgeHashes.size());
+            b.put("connectionsToBridges", toBridges);
+            b.put("connectionsToOthers", toOthers);
+            b.put("hidden", context.router().isHidden());
+            b.put("lineWritten", Files.exists(Path.of(context.getRouterDir().getPath(), I2PBridges.LINE_FILE)));
+            sample.put("bridge", b);
         }
         List<Map<String, Object>> probeSamples = new ArrayList<Map<String, Object>>();
         for (Probe probe : probes) {

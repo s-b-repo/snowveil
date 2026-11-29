@@ -74,6 +74,8 @@ class ExploratoryPeerSelector extends TunnelPeerSelector {
         boolean hiddenInbound = hidden && isInbound;
         boolean hiddenOutbound = hidden && !isInbound;
         boolean lowOutbound = nonzero && !isInbound && !ctx.commSystem().haveHighOutboundCapacity();
+        // bridge client: the closest hop in both directions must be a connected bridge
+        boolean bridgeOnly = nonzero && isBridgeClient();
         int ipRestriction =  (ctx.getBooleanProperty("i2np.allowLocal") || length <= 1) ? 0 : settings.getIPRestriction();
         MaskedIPSet ipSet = ipRestriction > 0 ? new MaskedIPSet(16) : null;
 
@@ -83,7 +85,7 @@ class ExploratoryPeerSelector extends TunnelPeerSelector {
         // which will be the closest hop, so select the closest one here if necessary.
 
         Hash closestHop = null;
-        if (checkClosestHop || hiddenInbound || lowOutbound) {
+        if (checkClosestHop || hiddenInbound || lowOutbound || bridgeOnly) {
             Set<Hash> closestExclude;
             if (checkClosestHop) {
                 closestExclude = getClosestHopExclude(isInbound, exclude);
@@ -92,17 +94,19 @@ class ExploratoryPeerSelector extends TunnelPeerSelector {
             }
 
             ArraySet<Hash> closest = new ArraySet<Hash>(1);
-            if (hiddenInbound || lowOutbound) {
+            if (hiddenInbound || lowOutbound || bridgeOnly) {
                 // If hidden and inbound, use connected peers to guarantee
                 // that the adjacent hop can connect to us.
+                // A bridge client can only reach connected bridges in either direction.
                 if (log.shouldInfo())
                     log.info("EPS SANFP closest " + (isInbound ? "IB " : "OB ") + closestExclude);
                 ctx.profileOrganizer().selectActiveNotFailingPeers(1, closestExclude, closest, ipRestriction, ipSet);
                 if (closest.isEmpty()) {
-                    if (hiddenInbound) {
+                    if (hiddenInbound || bridgeOnly) {
                         // No connected peers found, give up now
                         if (log.shouldWarn())
-                            log.warn("EPS SANFP hidden closest IB no active peers found, returning null");
+                            log.warn("EPS SANFP closest " + (isInbound ? "IB " : "OB ") +
+                                     "no connected " + (bridgeOnly ? "bridge" : "peers") + " found, returning null");
                         return null;
                     }
                     // ANFP does not fall back to non-connected
@@ -222,6 +226,8 @@ class ExploratoryPeerSelector extends TunnelPeerSelector {
             rv.add(0, ctx.routerHash());
         else
             rv.add(ctx.routerHash());
+        if (bridgeOnly && isInbound && !useBridgeNeighbor(rv))
+            return null;
         if (rv.size() > 1) {
             if (!checkTunnel(isInbound, true, rv))
                 rv = null;

@@ -312,5 +312,62 @@ class ProxyVerdictTest(unittest.TestCase):
         self.assertTrue(evaluate(recording(), process_exit_code=0, expected_hashes=HASHES)["passed"])
 
 
+def bridge_recording(mode):
+    events = recording()
+    events[0]["mode"] = mode
+    client = mode == "bridge-client"
+    for sample, conns in ((events[1], 0), (events[2], 1)):
+        sample.update(udpTransportPresent=False, publishedAddressesWithHost=0,
+                      ntcp={"connections": conns, "established": conns, "proxied": 0,
+                            "inbound": 0 if client else conns, "nonLoopbackSockets": 0},
+                      bridge={"configuredBridges": 1 if client else 0,
+                              "connectionsToBridges": conns if client else 0,
+                              "connectionsToOthers": 0 if client else conns,
+                              "hidden": client, "lineWritten": not client})
+    return events
+
+
+class BridgeVerdictTest(unittest.TestCase):
+    def verdict(self, events):
+        return evaluate(events, process_exit_code=0, expected_hashes=HASHES)
+
+    def test_bridge_runs_pass(self):
+        for mode in ("bridge-client", "bridge-server"):
+            with self.subTest(mode=mode):
+                result = self.verdict(bridge_recording(mode))
+                self.assertTrue(result["passed"], result)
+
+    def test_client_leaks_fail(self):
+        leaks = {
+            "bridgeClientOnlyBridgeConnections": lambda s: s["bridge"].update(connectionsToOthers=1),
+            "bridgeClientHidden": lambda s: s["bridge"].update(hidden=False),
+            "bridgeClientNoDirectPeerSockets": lambda s: s["ntcp"].update(nonLoopbackSockets=1),
+            "bridgeNoUdpTransport": lambda s: s.update(udpTransportPresent=True),
+            "bridgeNoPublishedAddress": lambda s: s.update(publishedAddressesWithHost=1),
+        }
+        for check, leak in leaks.items():
+            with self.subTest(check=check):
+                events = bridge_recording("bridge-client")
+                leak(events[2])
+                self.assertIn(check, self.verdict(events)["failures"])
+
+    def test_client_that_never_reached_its_bridge_fails(self):
+        events = bridge_recording("bridge-client")
+        events[2]["bridge"]["connectionsToBridges"] = 0
+        self.assertIn("bridgeClientConnectedToBridge", self.verdict(events)["failures"])
+
+    def test_server_must_publish_nothing_write_a_line_and_serve(self):
+        for check, leak in {
+            "bridgeNoPublishedAddress": lambda s: s.update(publishedAddressesWithHost=1),
+            "bridgeServerWroteLine": lambda s: s["bridge"].update(lineWritten=False),
+            "bridgeServerServedClient": lambda s: s["ntcp"].update(inbound=0),
+        }.items():
+            with self.subTest(check=check):
+                events = bridge_recording("bridge-server")
+                for sample in events[1:3]:
+                    leak(sample)
+                self.assertIn(check, self.verdict(events)["failures"])
+
+
 if __name__ == "__main__":
     unittest.main()

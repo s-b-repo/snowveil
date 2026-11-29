@@ -125,6 +125,8 @@ def evaluate(events, *, process_exit_code=None, min_roundtrips=1,
                         twoHopSamplesBothDirections=len(two_hop_times))
         if first.get("mode") == "ntcp2-proxy":
             _proxy_checks(samples, checks, evidence)
+        elif first.get("mode") in ("bridge-server", "bridge-client"):
+            _bridge_checks(first["mode"], samples, checks, evidence)
     except (InvalidMetrics, TypeError, AttributeError) as error:
         return {"event": "verification", "passed": False, "checks": checks,
                 "failures": [str(error)], "evidence": evidence}
@@ -177,6 +179,48 @@ def _proxy_checks(samples, checks, evidence):
                     proxyTargetUnreachable=_stat_events(last, "ntcp.proxyTargetUnreachable"),
                     maxProxiedConnections=proxied_max,
                     firstFirewalledSecond=first_firewalled)
+
+
+def _bridge_checks(mode, samples, checks, evidence):
+    """I2P bridges: nothing published; a client talks only to its bridges."""
+    no_udp = nothing_published = True
+    only_bridges = all_hidden = no_direct = True
+    max_to_bridges = max_inbound = 0
+    line_written = False
+    for sample in samples:
+        bridge = sample.get("bridge")
+        ntcp = sample.get("ntcp")
+        if not isinstance(bridge, dict) or not isinstance(ntcp, dict):
+            raise InvalidMetrics("Missing bridge or NTCP summary")
+        if sample.get("udpTransportPresent") is not False:
+            no_udp = False
+        if _integer(sample.get("publishedAddressesWithHost"), "publishedAddressesWithHost") != 0:
+            nothing_published = False
+        to_bridges = _integer(bridge.get("connectionsToBridges"), "connectionsToBridges")
+        to_others = _integer(bridge.get("connectionsToOthers"), "connectionsToOthers")
+        max_to_bridges = max(max_to_bridges, to_bridges)
+        max_inbound = max(max_inbound, _integer(ntcp.get("inbound"), "ntcp inbound"))
+        if to_others != 0:
+            only_bridges = False
+        if bridge.get("hidden") is not True:
+            all_hidden = False
+        # the local test bridge is on loopback, so any other socket is a direct peer
+        if _integer(ntcp.get("nonLoopbackSockets"), "ntcp nonLoopbackSockets") != 0:
+            no_direct = False
+        if bridge.get("lineWritten") is True:
+            line_written = True
+    checks["bridgeNoUdpTransport"] = no_udp
+    checks["bridgeNoPublishedAddress"] = nothing_published
+    if mode == "bridge-client":
+        checks["bridgeClientOnlyBridgeConnections"] = only_bridges
+        checks["bridgeClientConnectedToBridge"] = max_to_bridges >= 1
+        checks["bridgeClientHidden"] = all_hidden
+        checks["bridgeClientNoDirectPeerSockets"] = no_direct
+        evidence.update(maxConnectionsToBridges=max_to_bridges)
+    else:
+        checks["bridgeServerWroteLine"] = line_written
+        checks["bridgeServerServedClient"] = max_inbound >= 1
+        evidence.update(maxInboundConnections=max_inbound)
 
 
 def verify_file(path, **requirements):

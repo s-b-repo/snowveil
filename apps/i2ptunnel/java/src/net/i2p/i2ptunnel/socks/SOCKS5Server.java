@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Collections;
 import java.util.Properties;
 
 import net.i2p.I2PAppContext;
@@ -80,9 +81,19 @@ class SOCKS5Server extends SOCKSServer {
      */
     public SOCKS5Server(I2PAppContext ctx, Socket clientSock, Properties props) {
         super(ctx, clientSock, props);
-        this.authRequired =
+        _torPT = Boolean.parseBoolean(props.getProperty(I2PSOCKSTunnel.PROP_TOR_PT));
+        // In Tor transport mode the username and password carry the bridge line's arguments
+        this.authRequired = !_torPT &&
                     Boolean.parseBoolean(props.getProperty(I2PTunnelHTTPClientBase.PROP_AUTH));
     }
+
+    /** Tor pluggable transport mode: connect to a volunteer named in the transport arguments */
+    private final boolean _torPT;
+    /** Tor transport arguments from the SOCKS username and password, or null */
+    private String _ptArgs;
+    /** the volunteer this connection uses, once connected */
+    private String _volunteer;
+    private static final int MAX_VOLUNTEER_TRIES = 3;
 
     public Socket getClientSocket() throws SOCKSException {
         setupServer();
@@ -176,6 +187,11 @@ class SOCKS5Server extends SOCKSServer {
         }
         byte[] pw = new byte[c];
         in.readFully(pw);
+        if (_torPT) {
+            _ptArgs = PTArgs.fromSocks(user, pw);
+            sendAuthReply(AUTH_SUCCESS, out);
+            return;
+        }
         if (authRequired) {
             // Hopefully these are in UTF-8, since that's what our config file is in
             String p = DataHelper.getUTF8(pw);
@@ -459,6 +475,9 @@ class SOCKS5Server extends SOCKSServer {
             throw new SOCKSException("Connection error", e);
         }
 
+        if (_torPT)
+            return connectVolunteer(t, out);
+
         // FIXME: here we should read our config file, select an
         // outproxy, and instantiate the proper socket class that
         // handles the outproxy itself (SOCKS4a, SOCKS5, HTTP CONNECT...).
@@ -592,6 +611,73 @@ class SOCKS5Server extends SOCKSServer {
      *  @return open socket or throws error
      *  @since 0.8.2
      */
+    /**
+     *  Tor transport mode. Tor's CONNECT target is a placeholder from the bridge
+     *  line; the destinations are in the transport arguments. Try up to three
+     *  volunteers in the balancer's order. Anything else is refused, so this
+     *  tunnel can never be used as an open proxy.
+     *
+     *  @since 0.9.72
+     */
+    private I2PSocket connectVolunteer(I2PSOCKSTunnel t, DataOutputStream out) throws SOCKSException {
+        List<String> dests;
+        try {
+            dests = PTArgs.destinations(PTArgs.parse(_ptArgs));
+        } catch (IllegalArgumentException iae) {
+            dests = Collections.emptyList();
+        }
+        if (dests.isEmpty()) {
+            try {
+                sendRequestReply(Reply.CONNECTION_NOT_ALLOWED_BY_RULESET, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
+            } catch (IOException ioe) {}
+            throw new SOCKSException("Tor transport: the bridge line has no dests= argument");
+        }
+        VolunteerBalancer vb = t.getVolunteerBalancer();
+        int tries = 0;
+        for (String name : vb.order(dests, _context.clock().now())) {
+            if (tries++ >= MAX_VOLUNTEER_TRIES)
+                break;
+            Destination dest = t.lookupVolunteer(name);
+            if (dest == null) {
+                vb.failure(name, _context.clock().now());
+                if (_log.shouldWarn())
+                    _log.warn("Tor transport: cannot find volunteer " + name);
+                continue;
+            }
+            long start = _context.clock().now();
+            vb.started(name);
+            try {
+                I2PSocketOptions opts = t.buildOptions(new Properties());
+                I2PSocket sock = t.createI2PSocket(dest, opts);
+                long ms = _context.clock().now() - start;
+                vb.success(name, ms);
+                _volunteer = name;
+                if (_log.shouldInfo())
+                    _log.info("Tor transport: connected through volunteer " + name + " in " + ms + " ms");
+                confirmConnection();
+                return sock;
+            } catch (I2PException | IOException | RuntimeException e) {
+                vb.finished(name);
+                vb.failure(name, _context.clock().now());
+                if (_log.shouldWarn())
+                    _log.warn("Tor transport: volunteer " + name + " failed: " + e.getMessage());
+            }
+        }
+        try {
+            sendRequestReply(Reply.HOST_UNREACHABLE, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
+        } catch (IOException ioe) {}
+        throw new SOCKSException("Tor transport: no volunteer could be reached");
+    }
+
+    /**
+     *  The stream through a volunteer ended.
+     *  @since 0.9.72
+     */
+    void connectionClosed(I2PSOCKSTunnel t) {
+        if (_volunteer != null)
+            t.getVolunteerBalancer().finished(_volunteer);
+    }
+
     private I2PSocket outproxyConnect(I2PSOCKSTunnel tun, String proxy) throws IOException, I2PException {
         Properties overrides = new Properties();
         overrides.setProperty("option.i2p.streaming.connectDelay", "200");

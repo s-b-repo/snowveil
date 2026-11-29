@@ -5,6 +5,7 @@ import java.util.Collection;
 import net.i2p.data.Hash;
 import net.i2p.data.router.RouterAddress;
 import net.i2p.data.router.RouterInfo;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.Router;
 import net.i2p.router.CommSystemFacade.Status;
 import net.i2p.router.RouterContext;
@@ -42,6 +43,15 @@ public class ConnectChecker {
      */
     protected boolean isNTCPDisabled() {
         return !TransportManager.isNTCPEnabled(ctx);
+    }
+
+    /**
+     *  Does this router connect only to I2P bridges?
+     *  Then the hop next to us, in either direction, must be a connected bridge.
+     *  @since 0.9.72
+     */
+    protected boolean isBridgeClient() {
+        return I2PBridges.isBridgeClient(ctx);
     }
 
     /**

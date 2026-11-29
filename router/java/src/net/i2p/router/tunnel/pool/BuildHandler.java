@@ -25,6 +25,7 @@ import net.i2p.data.i2np.TunnelBuildReplyMessage;
 import net.i2p.data.i2np.TunnelGatewayMessage;
 import net.i2p.data.i2np.VariableTunnelBuildMessage;
 import net.i2p.data.i2np.VariableTunnelBuildReplyMessage;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.HandlerJobBuilder;
 import net.i2p.router.Job;
 import net.i2p.router.JobImpl;
@@ -886,7 +887,8 @@ class BuildHandler implements Runnable {
         // Check participating throttle counters for previous and next hops
         // This is at the end as it compares to a percentage of created tunnels.
         // We may need another counter above for requests.
-        if (response == 0 && !isInGW && _throttler != null && from != null) {
+        if (response == 0 && !isInGW && _throttler != null && from != null &&
+            !I2PBridges.isOwnClient(_context, from)) {
             ParticipatingThrottler.Result result = _throttler.shouldThrottle(from);
             if (result == ParticipatingThrottler.Result.DROP) {
                 if (_log.shouldWarn())
@@ -906,7 +908,8 @@ class BuildHandler implements Runnable {
                 _context.profileManager().tunnelFailed(from, 200);
             }
         }
-        if (response == 0 && (!isOutEnd) && _throttler != null) {
+        if (response == 0 && (!isOutEnd) && _throttler != null &&
+            !I2PBridges.isOwnClient(_context, nextPeer)) {
             ParticipatingThrottler.Result result = _throttler.shouldThrottle(nextPeer);
             if (result == ParticipatingThrottler.Result.DROP) {
                 if (_log.shouldWarn())
@@ -1240,7 +1243,8 @@ class BuildHandler implements Runnable {
                         Hash fh = fromHash;
                         if (fh == null && from != null)
                             fh = from.calculateHash();
-                        if (fh != null && _requestThrottler.shouldThrottle(fh)) {
+                        if (fh != null && !I2PBridges.isOwnClient(_context, fh) &&
+                            _requestThrottler.shouldThrottle(fh)) {
                             if (_log.shouldLog(Log.WARN))
                                 _log.warn("Dropping tunnel request (from throttle) id " + reqId + ", previous hop: " + fh);
                             _context.statManager().addRateData("tunnel.dropReqThrottle", 1);

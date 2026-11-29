@@ -23,6 +23,7 @@ import net.i2p.data.SessionKey;
 import net.i2p.data.router.RouterAddress;
 import net.i2p.data.router.RouterIdentity;
 import net.i2p.data.router.RouterInfo;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.LeaseSetKeys;
 import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
@@ -200,6 +201,71 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
 
 
     /**
+     *  Bridge client, inbound tunnel: the hop before the bridge must deliver to it,
+     *  and only routers the bridge is connected to can reach an unlisted bridge.
+     *  Replace that hop with one the bridge recently advertised.
+     *
+     *  @param rv inbound order: us, bridge, previous hop, ...
+     *  @return false if the bridge advertised no usable neighbor
+     *  @since 0.9.72
+     */
+    protected boolean useBridgeNeighbor(List<Hash> rv) {
+        if (rv.size() < 3)
+            return true;
+        Hash bridge = rv.get(1);
+        List<Hash> neighbors = I2PBridges.getNeighbors(ctx, bridge, I2PBridges.NEIGHBOR_MAX_AGE);
+        if (neighbors.contains(rv.get(2)))
+            return true;
+        Collections.shuffle(neighbors, ctx.random());
+        for (Hash n : neighbors) {
+            if (rv.contains(n) || ctx.banlist().isBanlisted(n) ||
+                ctx.netDb().lookupRouterInfoLocally(n) == null)
+                continue;
+            rv.set(2, n);
+            return true;
+        }
+        if (log.shouldInfo())
+            log.info("No advertised neighbor of bridge " + bridge.toBase64().substring(0, 6) + " for an inbound tunnel");
+        return false;
+    }
+
+    /**
+     *  @return true if we are a bridge client and h is one of our bridges
+     *  @since 0.9.72
+     */
+    protected boolean isBridge(Hash h) {
+        return isBridgeClient() && I2PBridges.getBridgeHashes(ctx).contains(h);
+    }
+
+    /**
+     *  An unlisted bridge publishes no address, but the routers it advertised
+     *  are connected to it and can deliver to it.
+     *  @since 0.9.72
+     */
+    private boolean isBridgeNeighborLink(Hash from, Hash to) {
+        return isBridge(to) &&
+               I2PBridges.getNeighbors(ctx, to, I2PBridges.NEIGHBOR_MAX_AGE).contains(from);
+    }
+
+    /**
+     *  A bridge client's bridges are in every one of its tunnels by design, so the
+     *  "too many tunnels" diversity rule must not exclude them.
+     *
+     *  @param tooMany not modified
+     *  @since 0.9.72
+     */
+    private Set<Hash> withoutBridges(Set<Hash> tooMany) {
+        if (!isBridgeClient())
+            return tooMany;
+        Set<Hash> bridges = I2PBridges.getBridgeHashes(ctx);
+        if (bridges.isEmpty())
+            return tooMany;
+        Set<Hash> rv = new HashSet<Hash>(tooMany);
+        rv.removeAll(bridges);
+        return rv;
+    }
+
+    /**
      *  @since 0.9.58, previously getExclude()
      */
     private boolean shouldExclude(Hash h, boolean isInbound, boolean isExploratory) {
@@ -227,8 +293,13 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
                 return true;
         }
 
+        // A bridge client's bridges are its adjacent hops by design. They publish
+        // themselves as unreachable so the network does not dial them, and a
+        // failed attempt to one must not remove the only way out.
+        boolean isBridge = isBridgeClient() && I2PBridges.getBridgeHashes(ctx).contains(h);
+
         // the transport layer thinks is unreachable
-        if (ctx.commSystem().wasUnreachable(h))
+        if (!isBridge && ctx.commSystem().wasUnreachable(h))
             return true;
 
         // Here, we use validation, because BuildRequestor does,
@@ -247,7 +318,7 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
             ctx.random().nextInt(4) != 0)
             return true;
 
-        if (filterUnreachable(isInbound, isExploratory)) {
+        if (!isBridge && filterUnreachable(isInbound, isExploratory)) {
             if (caps.indexOf(Router.CAPABILITY_UNREACHABLE) >= 0)
                 return true;
         }
@@ -579,7 +650,7 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
             // order is backwards!
             Hash hf = tunnel.get(i+1);
             Hash ht = tunnel.get(i);
-            if (!canConnect(hf, ht)) {
+            if (!canConnect(hf, ht) && !isBridgeNeighborLink(hf, ht)) {
                 if (log.shouldWarn())
                     log.warn("Connect check fail hop " + (i+1) + " to " + i +
                              " in tunnel (EP<-GW): " + DataHelper.toString(tunnel));
@@ -587,9 +658,9 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
                 // treat as a timeout in the profile
                 // tunnelRejected() would set the last heard from time
                 Hash us = ctx.routerHash();
-                if (!hf.equals(us))
+                if (!hf.equals(us) && !isBridge(hf))
                     ctx.profileManager().tunnelTimedOut(hf);
-                if (!ht.equals(us))
+                if (!ht.equals(us) && !isBridge(ht))
                     ctx.profileManager().tunnelTimedOut(ht);
                 rv = false;
                 break;
@@ -614,7 +685,7 @@ public abstract class TunnelPeerSelector extends ConnectChecker {
          */
         public Excluder(boolean isInbound, boolean isExploratory) {
             super(ctx.getBooleanProperty("i2np.allowLocal") ? new HashSet<Hash>()
-                                                            : ctx.tunnelManager().selectPeersInTooManyTunnels());
+                                                            : withoutBridges(ctx.tunnelManager().selectPeersInTooManyTunnels()));
             _isIn = isInbound;
             _isExpl = isExploratory;
         }

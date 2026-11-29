@@ -20,8 +20,11 @@ def main():
     parser.add_argument("--runtime", type=Path, required=True)
     parser.add_argument("--duration", type=int, default=720)
     parser.add_argument("--port", type=int, default=24741)
-    parser.add_argument("--mode", choices=("normal", "firewalled", "ssu2-only", "ntcp2-only", "ntcp2-proxy"),
+    parser.add_argument("--mode", choices=("normal", "firewalled", "ssu2-only", "ntcp2-only", "ntcp2-proxy",
+                                           "bridge-server", "bridge-client"),
                         default="ssu2-only")
+    parser.add_argument("--bridges", type=Path,
+                        help="bridge-client mode: file with i2pbridge: lines, e.g. a bridge's i2pbridge.txt")
     parser.add_argument("--proxy", help="ntcp2-proxy mode: i2np.ntcp.proxy value, e.g. socks5://127.0.0.1:9050")
     parser.add_argument("--java-home", type=Path, default=os.environ.get("JAVA_HOME"))
     parser.add_argument("--skip-build", action="store_true", help="Use jars from an already validated build")
@@ -45,6 +48,8 @@ def main():
         key, sep, value = setting.partition("=")
         if not sep or not key.strip() or any(c in setting for c in "\r\n"):
             parser.error("--set takes KEY=VALUE on one line")
+    if (args.mode == "bridge-client") != (args.bridges is not None):
+        parser.error("--bridges is required with, and only valid with, --mode bridge-client")
     repo = Path(__file__).resolve().parents[2]
     runtime = args.runtime.resolve()
     runtime.parent.mkdir(parents=True, exist_ok=True)
@@ -100,6 +105,8 @@ def main():
                 str(args.duration), str(args.port), args.mode]
     if args.proxy:
         command.append(args.proxy)
+    if args.bridges:
+        command.append(str(args.bridges.resolve()))
     metadata = {"runtime": str(runtime), "artifacts": str(artifacts), "mode": args.mode,
                 "extraRouterConfig": args.settings,
                 "durationSeconds": args.duration, "jarSha256": manifest, "command": command,
@@ -110,7 +117,8 @@ def main():
     launcher_failure = None
     with (artifacts / "console.log").open("w") as output:
         child = subprocess.Popen(command, cwd=artifacts, stdout=output, stderr=subprocess.STDOUT)
-        watcher = SocketWatcher(child.pid, args.port) if args.mode == "ntcp2-proxy" else None
+        watcher = (SocketWatcher(child.pid, args.port)
+                   if args.mode in ("ntcp2-proxy", "bridge-client") else None)
         try:
             status = child.wait(timeout=args.duration + 240)
         except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:

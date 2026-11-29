@@ -28,6 +28,7 @@ import net.i2p.data.Hash;
 import net.i2p.data.router.RouterInfo;
 import net.i2p.router.RouterClock;
 import net.i2p.router.RouterContext;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.transport.ntcp.ProxyPool;
 import net.i2p.router.transport.tor.ManagedTor;
@@ -362,7 +363,7 @@ public class Reseeder {
             // The NTCP2 outbound proxy also carries reseeding, unless a reseed proxy
             // is configured, so reseed servers and the local network never see a
             // direct request. Without a usable proxy, reseeding fails closed.
-            _directForbidden = NTCPTransport.isProxyConfigured(_context);
+            _directForbidden = NTCPTransport.isProxyConfigured(_context) || I2PBridges.isBridgeClient(_context);
             ManagedTor waitForTor = null;
             if (_directForbidden) {
                 ProxyPool pool = null;

@@ -25,6 +25,7 @@ import net.i2p.data.i2np.DatabaseStoreMessage;
 import net.i2p.data.i2np.DeliveryStatusMessage;
 import net.i2p.data.i2np.I2NPMessage;
 import net.i2p.data.i2np.TunnelGatewayMessage;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.Job;
 import net.i2p.router.JobImpl;
 import net.i2p.router.OutNetMessage;
@@ -184,6 +185,10 @@ class HandleFloodfillDatabaseStoreMessageJob extends JobImpl {
                 _fromHash = _from.getHash();
 
             boolean isUs = getContext().routerHash().equals(key);
+            // A bridge client's bridge sends the router infos of routers it is connected to:
+            // the only ones that can deliver to it in the client's inbound tunnels.
+            if (_fromHash != null && !isUs)
+                I2PBridges.noteNeighbor(getContext(), _fromHash, key);
             if (!key.equals(_fromHash) && !isUs) {
                 if (_message.getReceivedAsReply()) {
                     ri.setReceivedAsReply();

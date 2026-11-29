@@ -61,6 +61,8 @@ class ClientPeerSelector extends TunnelPeerSelector {
                              !ctx.commSystem().haveInboundCapacity(95);
             boolean hiddenInbound = hidden && isInbound;
             boolean hiddenOutbound = hidden && !isInbound;
+            // bridge client: the closest hop in both directions must be a connected bridge
+            boolean bridgeOnly = isBridgeClient();
             int ipRestriction =  (ctx.getBooleanProperty("i2np.allowLocal") || length <= 1) ? 0 : settings.getIPRestriction();
             MaskedIPSet ipSet = ipRestriction > 0 ? new MaskedIPSet(16) : null;
 
@@ -78,12 +80,12 @@ class ClientPeerSelector extends TunnelPeerSelector {
                 else
                     exclude = new OBEPExcluder(exclude);
                 // 1-hop, IP restrictions not required here
-                if (hiddenInbound) {
+                if (hiddenInbound || bridgeOnly) {
                     // TODO this doesn't pick from fast
                     ctx.profileOrganizer().selectActiveNotFailingPeers(1, exclude, matches);
                 }
                 if (matches.isEmpty()) {
-                    if (hiddenInbound) {
+                    if (hiddenInbound || bridgeOnly) {
                         // No connected peers found, give up now
                         if (log.shouldWarn())
                             log.warn("CPS SANFP hidden closest IB no active peers found, returning null");
@@ -238,7 +240,17 @@ class ClientPeerSelector extends TunnelPeerSelector {
                         log.info("CPS SFP closest OB " + exclude);
                 }
                 // TODO exclude IPv6-only at IBGW? Caught in checkTunnel() below
-                ctx.profileOrganizer().selectFastPeers(1, exclude, matches, randomKey, length == 2 ? SLICE_2_3 : SLICE_1, ipRestriction, ipSet);
+                if (bridgeOnly && !isInbound) {
+                    // OB first hop: a connected bridge
+                    ctx.profileOrganizer().selectActiveNotFailingPeers(1, exclude, matches, ipRestriction, ipSet);
+                    if (matches.isEmpty()) {
+                        if (log.shouldWarn())
+                            log.warn("CPS closest OB no connected bridge found, returning null");
+                        return null;
+                    }
+                } else {
+                    ctx.profileOrganizer().selectFastPeers(1, exclude, matches, randomKey, length == 2 ? SLICE_2_3 : SLICE_1, ipRestriction, ipSet);
+                }
                 matches.remove(ctx.routerHash());
                 rv.addAll(matches);
             }
@@ -265,6 +277,8 @@ class ClientPeerSelector extends TunnelPeerSelector {
             rv.add(0, ctx.routerHash());
         else
             rv.add(ctx.routerHash());
+        if (isInbound && isBridgeClient() && !useBridgeNeighbor(rv))
+            return null;
         if (rv.size() > 1) {
             if (!checkTunnel(isInbound, false, rv))
                 rv = null;

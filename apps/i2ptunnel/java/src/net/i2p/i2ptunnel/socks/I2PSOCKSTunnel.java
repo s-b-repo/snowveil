@@ -17,6 +17,7 @@ import java.util.Properties;
 import java.util.StringTokenizer;
 
 import net.i2p.client.naming.NamingService;
+import net.i2p.client.I2PSessionException;
 import net.i2p.client.streaming.I2PSocket;
 import net.i2p.client.streaming.I2PSocketOptions;
 import net.i2p.data.Destination;
@@ -66,16 +67,66 @@ public class I2PSOCKSTunnel extends I2PTunnelClientBase {
         setName("SOCKS Proxy on " + tunnel.listenHost + ':' + localPort);
         proxies = new HashMap<String, List<String>>(1);
         parseOptions();
+        if (Boolean.parseBoolean(opts.getProperty(PROP_TOR_PT))) {
+            // Loop: Tor needs this tunnel to reach its bridge, and this router would need that Tor
+            String ntcpProxy = _context.getProperty("i2np.ntcp.proxy");
+            if (ntcpProxy != null && ntcpProxy.trim().length() > 0)
+                _log.logAlways(Log.WARN, "Tor transport tunnel: this router's peer connections also go through a proxy" +
+                                         " (i2np.ntcp.proxy). If that proxy is the Tor that uses this tunnel," +
+                                         " neither can start. Use a different Tor, or no NTCP proxy.");
+        }
         notifyEvent("openSOCKSTunnelResult", "ok");
+    }
+
+    /**
+     *  Tor pluggable transport mode: Tor connects with a bridge line such as
+     *  "Bridge i2p 192.0.2.1:1 FINGERPRINT dests=xxx.b32.i2p,yyy.b32.i2p" and this
+     *  tunnel connects to one of those volunteers. Ordinary SOCKS requests are refused.
+     *  @since 0.9.72
+     */
+    public static final String PROP_TOR_PT = "i2ptunnel.socks.torPT";
+    private volatile VolunteerBalancer _volunteers;
+
+    /** @since 0.9.72 */
+    VolunteerBalancer getVolunteerBalancer() {
+        VolunteerBalancer rv = _volunteers;
+        if (rv == null) {
+            synchronized (this) {
+                if (_volunteers == null)
+                    _volunteers = new VolunteerBalancer(_context.random());
+                rv = _volunteers;
+            }
+        }
+        return rv;
+    }
+
+    /**
+     *  Resolve a volunteer: a .b32.i2p or other I2P host name, or a Base64 destination.
+     *  @return null if not found
+     *  @since 0.9.72
+     */
+    Destination lookupVolunteer(String name) {
+        Destination d = _context.namingService().lookup(name);
+        if (d != null)
+            return d;
+        try {
+            verifySocketManager();
+            return getSocketManager().getSession().lookupDest(name, 30*1000);
+        } catch (I2PSessionException ise) {
+            return null;
+        } catch (RuntimeException re) {
+            return null;
+        }
     }
 
     protected void clientConnectionRun(Socket s) {
         I2PSocket destSock = null;
+        SOCKSServer serv = null;
         try {
             try {
                 s.setSoTimeout(INITIAL_SO_TIMEOUT);
             } catch (SocketException ioe) {}
-            SOCKSServer serv = SOCKSServerFactory.createSOCKSServer(_context, s, getTunnel().getClientOptions());
+            serv = SOCKSServerFactory.createSOCKSServer(_context, s, getTunnel().getClientOptions());
             Socket clientSock = serv.getClientSocket();
             try {
                 s.setSoTimeout(0);
@@ -93,6 +144,8 @@ public class I2PSOCKSTunnel extends I2PTunnelClientBase {
             // only because we are running it inline
             closeSocket(s);
             if (destSock != null) try { destSock.close(); } catch (IOException ioe) {}
+            if (serv instanceof SOCKS5Server)
+                ((SOCKS5Server) serv).connectionClosed(this);
         }
     }
 

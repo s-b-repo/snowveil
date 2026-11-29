@@ -41,6 +41,7 @@ import net.i2p.router.OutNetMessage;
 import net.i2p.router.RouterContext;
 import static net.i2p.router.transport.Transport.AddressSource.*;
 import net.i2p.router.transport.crypto.X25519KeyFactory;
+import net.i2p.router.transport.ntcp.I2PBridges;
 import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.transport.tor.TorManager;
 import net.i2p.router.transport.udp.UDPTransport;
@@ -117,7 +118,8 @@ public class TransportManager implements TransportEventListener {
 
         boolean isProxied = isProxied();
         // UDP cannot use the NTCP proxy, and UPnP would expose a local listener
-        boolean ntcpProxy = NTCPTransport.isProxyConfigured(context);
+        boolean ntcpProxy = NTCPTransport.isProxyConfigured(context) ||
+                            I2PBridges.isBridgeClient(context) || I2PBridges.isBridgeServer(context);
         boolean enableUPnP = !isProxied && !ntcpProxy && _context.getBooleanPropertyDefaultTrue(PROP_ENABLE_UPNP);
         _upnpManager = enableUPnP ? new UPnPManager(context, this) : null;
         _upnpRefresher = enableUPnP ? new UPnPRefresher() : null;
@@ -284,8 +286,11 @@ public class TransportManager implements TransportEventListener {
      *  @since 0.9.72
      */
     public static boolean isUDPEnabled(RouterContext ctx) {
+        // SSU2 would publish or reveal our IP: also off for unlisted bridges and their clients
         return ctx.getBooleanPropertyDefaultTrue(PROP_ENABLE_UDP) &&
-               !NTCPTransport.isProxyConfigured(ctx);
+               !NTCPTransport.isProxyConfigured(ctx) &&
+               !I2PBridges.isBridgeClient(ctx) &&
+               !I2PBridges.isBridgeServer(ctx);
     }
     
     /**

@@ -1,0 +1,31 @@
+{
+ "date": "2026-11-29",
+ "test": "tests/live/run_tor_over_i2p.py",
+ "path": "Tor client -> I2P transport tunnel (1 hop) -> volunteer server tunnel (1 hop) -> private Tor bridge on 127.0.0.1 -> Tor",
+ "routerJarSha256": "b10160842c65fda7730b1425c95af03046ad4910113e854a95d955ac92599af8",
+ "i2ptunnelJarSha256": "8e9e14c5112b57badb1d88be9e75d4a8dfccdb78314b8fc8ad52e896a7b239a4",
+ "run": {
+  "event": "tor-over-i2p",
+  "passed": true,
+  "volunteerDestinations": 2,
+  "deadDestinations": 1,
+  "torBootstrapSeconds": 42,
+  "torLastBootstrap": "Bootstrapped 100% (done): Done",
+  "fetchIsTor": true,
+  "torClientSocketSamples": 148,
+  "torClientDirectPeers": 0,
+  "volunteerConnections": {
+   "A": 0,
+   "B": 1,
+   "nobody": 0
+  },
+  "volunteerFailures": 0
+ },
+ "earlierRunWithWrongDestinations": {
+  "note": "test script read the pre-certificate-change destination; no volunteer existed",
+  "torLastBootstrap": "Bootstrapped 2% (conn_done_pt): Connected to pluggable transport",
+  "volunteerLookupFailures": 12,
+  "torClientDirectPeers": 0,
+  "torClientSocketSamples": 1040
+ }
+}

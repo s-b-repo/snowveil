@@ -139,6 +139,12 @@ public class NTCPTransport extends TransportImpl {
     private final ProxyPool _proxyPool;
     /** PROP_PROXY is set, whether or not it is valid */
     private final boolean _proxyRequired;
+    /** unlisted bridges, server and/or client role; see I2PBridges */
+    private final I2PBridges _bridges;
+    /** connect only to configured bridges (I2PBridges.PROP_BRIDGES set, valid or not) */
+    private final boolean _bridgeClient;
+    /** listen as an unlisted bridge */
+    private final boolean _bridgeServer;
 
     private final NTCPSendFinisher _finisher;
     private final X25519KeyFactory _xdhFactory;
@@ -265,6 +271,9 @@ public class NTCPTransport extends TransportImpl {
             }
         }
         _proxyPool = pool;
+        _bridgeClient = I2PBridges.isBridgeClient(ctx);
+        _bridgeServer = I2PBridges.isBridgeServer(ctx);
+        _bridges = (_bridgeClient || _bridgeServer) ? new I2PBridges(ctx, this) : null;
 
         _endpoints = new HashSet<InetSocketAddress>(4);
         _establishing = new ConcurrentHashSet<NTCPConnection>(16);
@@ -365,6 +374,48 @@ public class NTCPTransport extends TransportImpl {
     public boolean isProxyRequired() { return _proxyRequired; }
 
     /**
+     *  Never publish an address or report reachability: outbound through a proxy,
+     *  bridge client, or unlisted bridge.
+     *  @since 0.9.72
+     */
+    private boolean isUnpublished() {
+        return _proxyRequired || _bridgeClient || _bridgeServer;
+    }
+
+    /**
+     *  @return true if a connection to this peer is being established
+     *  @since 0.9.72
+     */
+    boolean isConnecting(Hash peer) {
+        NTCPConnection con = _conByIdent.get(peer);
+        return con != null && !con.isEstablished() && !con.isClosed();
+    }
+
+    /**
+     *  @return the port an unlisted bridge listens on, or -1
+     *  @since 0.9.72
+     */
+    synchronized int getBridgeListenPort() {
+        for (InetSocketAddress a : _endpoints) {
+            return a.getPort();
+        }
+        return -1;
+    }
+
+    /**
+     *  The full NTCP2 address a bridge would publish if it were listed.
+     *  For the bridge line only.
+     *  @since 0.9.72
+     */
+    RouterAddress createBridgeAddress(String host, int port) {
+        OrderedProperties props = new OrderedProperties();
+        props.setProperty(RouterAddress.PROP_HOST, host);
+        props.setProperty(RouterAddress.PROP_PORT, Integer.toString(port));
+        addNTCP2Options(props);
+        return new RouterAddress(STYLE2, props, DEFAULT_COST);
+    }
+
+    /**
      *  Pick a port if not previously configured.
      *  Only if UDP is disabled.
      *
@@ -436,6 +487,8 @@ public class NTCPTransport extends TransportImpl {
                 addressChanged(oldStatus);
             _context.statManager().addRateData("ntcp.inboundIPv4Conn", 1);
         }
+        if (_bridgeServer)
+            _bridges.inboundEstablished(con);
         return old;
     }
 
@@ -619,6 +672,14 @@ public class NTCPTransport extends TransportImpl {
         // and while a router-managed Tor bootstraps there is no way to reach peers
         if (_proxyRequired && (_proxyPool == null || !_proxyPool.isUsable()))
             return null;
+        boolean isBridge = false;
+        if (_bridgeClient) {
+            // Only bridges, ever. A transient failure, not "no transport", so that
+            // the peer is not banned: it is reachable, just not by us directly.
+            if (!_bridges.isBridge(toAddress.getIdentity().calculateHash()))
+                return _transientFail;
+            isBridge = true;
+        }
         // passed in dataSize assumes 16 byte header, if NTCP2 then
         // we have a 9-byte header so there's 7 to spare
         if (dataSize > NTCPConnection.NTCP2_MAX_MSG_SIZE + 7) {
@@ -633,7 +694,8 @@ public class NTCPTransport extends TransportImpl {
             // recently banlisted the peer on the NTCP transport, so don't try it
             _context.statManager().addRateData("ntcp.attemptBanlistedPeer", 1);
             return null;
-        } else if (isUnreachable(peer)) {
+        } else if (!isBridge && isUnreachable(peer)) {
+            // A bridge is retried regardless: it is the only way out
             _context.statManager().addRateData("ntcp.attemptUnreachablePeer", 1);
             return null;
         }
@@ -710,6 +772,11 @@ public class NTCPTransport extends TransportImpl {
      *  @since 0.9.6
      */
     private RouterAddress getTargetAddress(RouterInfo target) {
+        if (_bridgeClient) {
+            // A bridge's published RouterInfo has no address; use the bridge line's.
+            // Any other peer: none, never connect directly.
+            return _bridges.getAddress(target.getIdentity().calculateHash());
+        }
         List<RouterAddress> addrs = getTargetAddresses(target);
         for (int i = 0; i < addrs.size(); i++) {
             RouterAddress addr = addrs.get(i);
@@ -983,8 +1050,22 @@ public class NTCPTransport extends TransportImpl {
         if (_log.shouldLog(Log.WARN)) _log.warn("Starting NTCP transport listening");
 
         startIt();
-        if (_proxyRequired) {
+        if (_bridges != null)
+            _bridges.start();
+        if (_proxyRequired || _bridgeClient) {
             // Outbound only: no listener, and no IP or port published
+            setOutboundNTCP2Address();
+            return;
+        }
+        if (_bridgeServer) {
+            // Listen, but publish no IP or port; clients have the bridge line
+            int port = setupPort();
+            if (port <= 0)
+                port = getRequestedPort();
+            if (port > 0)
+                bindAddress(port);
+            else
+                _log.error("No NTCP port configured for the I2P bridge; set " + PROP_I2NP_NTCP_PORT);
             setOutboundNTCP2Address();
             return;
         }
@@ -1646,9 +1727,10 @@ public class NTCPTransport extends TransportImpl {
      */
     @Override
     public void externalAddressReceived(AddressSource source, byte[] ip, int port) {
-        // Through a proxy we are outbound only. Never learn, bind or publish a
-        // local, configured or UPnP address, which would reveal our IP in the netDb.
-        if (_proxyRequired)
+        // Through a proxy or bridges we are outbound only, and an unlisted bridge
+        // publishes nothing. Never learn, bind or publish a local, configured or
+        // UPnP address, which would reveal our IP in the netDb.
+        if (isUnpublished())
             return;
         if (_log.shouldLog(Log.WARN))
             _log.warn("Received address: " + Addresses.toString(ip, port) + " from: " + source, new Exception());
@@ -1705,7 +1787,7 @@ public class NTCPTransport extends TransportImpl {
     @Override
     public void externalAddressRemoved(AddressSource source, boolean ipv6) {
         // keep the outbound-only address
-        if (_proxyRequired)
+        if (isUnpublished())
             return;
         if (_log.shouldWarn())
             _log.warn("Removing address, ipv6? " + ipv6 + " from: " + source, new Exception());
@@ -2013,8 +2095,9 @@ public class NTCPTransport extends TransportImpl {
             return Status.REJECT_UNSOLICITED;
         if (!isAlive())
             return Status.UNKNOWN;
-        // Outbound only through a proxy, known at startup; there is nothing to test
-        if (_proxyRequired)
+        // Outbound only, or an unlisted bridge: unreachable for the network by design,
+        // known at startup; there is nothing to test
+        if (isUnpublished())
             return Status.REJECT_UNSOLICITED;
         TransportUtil.IPv6Config config = getIPv6Config();
         boolean v4Disabled, v6Disabled;
@@ -2103,6 +2186,8 @@ public class NTCPTransport extends TransportImpl {
      */
     public synchronized void stopListening() {
         if (_log.shouldLog(Log.WARN)) _log.warn("Stopping ntcp transport");
+        if (_bridges != null)
+            _bridges.stop();
         _pumper.stopPumping();
         _writer.stopWriting();
         _reader.stopReading();

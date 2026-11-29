@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.i2p.data.DataHelper;
+import net.i2p.router.transport.ntcp.I2PBridges;
+import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.RouterContext;
 import net.i2p.util.Addresses;
 import net.i2p.util.AddressType;
@@ -80,6 +82,17 @@ public class ReseedChecker {
             if (!s.equals(_lastError)) {
                 _lastError = s;
                 _log.logAlways(Log.WARN, s);
+            }
+            return false;
+        }
+
+        // Bridges send a starter set of routers. Without a proxy, contacting the
+        // public reseed servers directly would reveal I2P use and is often blocked.
+        if (I2PBridges.isBridgeClient(_context) && !NTCPTransport.isProxyConfigured(_context)) {
+            String s = "Not reseeding: I2P bridges are configured and provide the first routers";
+            if (!s.equals(_lastError)) {
+                _lastError = s;
+                _log.logAlways(Log.INFO, s);
             }
             return false;
         }
