@@ -487,6 +487,10 @@ public class PeerHelper extends HelperBase {
         buf.append(".</h3>\n");
         if (nt.isProxyRequired())
             renderProxyStatus(nt, buf);
+        String bridges = nt.getBridgeStatus();
+        if (bridges != null)
+            buf.append("<p id=\"ntcpbridges\" class=\"infohelp\">")
+               .append(DataHelper.escapeHTML(bridges)).append("</p>\n");
         buf.append("<div class=\"widescroll\"><table id=\"ntcpconnections\">\n" +
                    "<tr><th><a href=\"#def.peer\">").append(_t("Peer")).append("</a></th>" +
                    "<th><a href=\"#def.dir\" title=\"").append(_t("Direction/Introduction"))

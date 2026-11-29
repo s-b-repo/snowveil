@@ -374,6 +374,28 @@ public class NTCPTransport extends TransportImpl {
     public boolean isProxyRequired() { return _proxyRequired; }
 
     /**
+     *  For the console.
+     *
+     *  @return a short description of this router's I2P bridge role, or null if it has none
+     *  @since 0.9.72
+     */
+    public String getBridgeStatus() {
+        if (_bridges == null)
+            return null;
+        if (_bridgeClient) {
+            int total = 0;
+            int connected = 0;
+            for (I2PBridgeLine b : _bridges.getBridges()) {
+                total++;
+                if (isEstablished(b.getHash()))
+                    connected++;
+            }
+            return "Uses only its I2P bridges: connected to " + connected + " of " + total;
+        }
+        return "Unlisted I2P bridge: its address is not published; share the line in " + I2PBridges.LINE_FILE;
+    }
+
+    /**
      *  Never publish an address or report reachability: outbound through a proxy,
      *  bridge client, or unlisted bridge.
      *  @since 0.9.72
