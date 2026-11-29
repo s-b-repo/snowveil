@@ -82,6 +82,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
     private long _migrationStarted;
     private long _migrationNextSendTime;
     private long _migrationRetryDelay;
+    private PathRetry _deferredPathRetry;
     private int _pathChallengeSendCount;
     private long _nextCandidateResponse = Long.MIN_VALUE;
     private static final int MAX_PATH_CHALLENGE_SENDS = 4;
@@ -478,13 +479,13 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
             if (header == null) {
                 // Java I2P thru 0.9.55 would send 35-39 byte ping packets
                 // Java I2P thru 0.9.56 retransmits session confirmed with 1-2 byte packets
-                if (len > 2 && len < 35 && _log.shouldWarn())
-                    _log.warn("Inbound packet too short " + len + " on " + this);
+                if (len > 2 && len < 35 && _log.shouldDebug())
+                    _log.debug("Short SSU2 data packet (" + len + " bytes)");
                 return;
             }
             if (header.getDestConnID() != _rcvConnID) {
-                if (_log.shouldWarn())
-                    _log.warn("bad Dest Conn id " + header + " size " + len + " on " + this);
+                if (_log.shouldDebug())
+                    _log.debug("Unexpected SSU2 destination connection ID");
                 if (!_isInbound && _ackedMessages.getOffset() == 0 && !_ackedMessages.get(0)) {
                     // this was probably a retransmitted session created,
                     // sent with k_header_1 = bob's intro key, and we're
@@ -497,8 +498,8 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
                 return;
             }
             if (header.getType() != DATA_FLAG_BYTE) {
-                if (_log.shouldWarn())
-                    _log.warn("bad data pkt type " + header.getType() + " size " + len + " on " + this);
+                if (_log.shouldDebug())
+                    _log.debug("Unexpected SSU2 data header type");
                 // TODO if it's early:
                 // If inbound, could be a retransmitted Session Confirmed,
                 // ack it again.
@@ -524,8 +525,8 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
                 synchronized(this) {
                     _packetsReceivedDuplicate++;
                 }
-                if (_log.shouldWarn())
-                    _log.warn("dup pkt rcvd: " + n + " on " + this);
+                if (_log.shouldDebug())
+                    _log.debug("Duplicate SSU2 data packet");
                 return;
             }
 
@@ -543,13 +544,16 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
                 _ackTimer.scheduleImmediate();
             }
 
+        } catch (javax.crypto.BadPaddingException e) {
+            if (_log.shouldDebug())
+                _log.debug("SSU2 data packet authentication failed");
         } catch (Exception e) {
             if (_log.shouldWarn())
                 _log.warn("Invalid SSU2 data packet (" + len + " bytes, " + e.getClass().getSimpleName() + ")");
         }
     }
 
-    /** Called only after authentication, duplicate checking and payload parsing. */
+    /** Called after authentication and duplicate checking. Returns true only when starting validation. */
     private boolean checkMigration(RemoteHostId from, long packetNumber) {
         synchronized (_migrationLock) {
             if (from.equals(_remoteHostId)) {
@@ -561,23 +565,29 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
             if (_pendingRemoteHostId != null && now - _migrationStarted >= MAX_PATH_CHALLENGE_TIME)
                 clearMigration();
 
-            if (_pendingRemoteHostId == null) {
-                if (packetNumber != _receivedMessages.getHighestSet() || !isValidPath(from))
-                    return true;
-                _pendingRemoteHostId = from;
-                _migrationStarted = now;
-                _migrationRetryDelay = Math.max(1000, Math.min(5000, getRTO()));
-                _pathChallengeData = new byte[8];
-                _context.random().nextBytes(_pathChallengeData);
-                _pathChallengeSendCount = 0;
-            } else {
-                if (!from.equals(_pendingRemoteHostId) || now < _migrationNextSendTime ||
-                    _pathChallengeSendCount >= MAX_PATH_CHALLENGE_SENDS)
-                    return true;
-                _migrationRetryDelay *= 2;
+            if (_pendingRemoteHostId != null) {
+                if (from.equals(_pendingRemoteHostId) && _pathChallengeSendCount < MAX_PATH_CHALLENGE_SENDS &&
+                    _migrationNextSendTime - _migrationStarted < MAX_PATH_CHALLENGE_TIME) {
+                    if (now >= _migrationNextSendTime) {
+                        cancelPathRetry();
+                        retryPathChallenge(now);
+                    } else if (_deferredPathRetry == null) {
+                        // One fresh packet earns one retry. Coalesce a burst into one timer.
+                        _deferredPathRetry = new PathRetry();
+                        schedulePathRetry(_deferredPathRetry, _migrationNextSendTime - now);
+                    }
+                }
+                return false;
             }
+            if (packetNumber != _receivedMessages.getHighestSet() || !isValidPath(from))
+                return false;
+            _pendingRemoteHostId = from;
+            _migrationStarted = now;
+            _migrationRetryDelay = Math.max(1000, Math.min(5000, getRTO()));
             _migrationNextSendTime = now + _migrationRetryDelay;
-            _pathChallengeSendCount++;
+            _pathChallengeData = new byte[8];
+            _context.random().nextBytes(_pathChallengeData);
+            _pathChallengeSendCount = 1;
             sendPathChallenge(from);
             setLastSendTime(_context.clock().now());
             return true;
@@ -598,8 +608,53 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
 
     /** Caller holds _migrationLock. */
     private void clearMigration() {
+        cancelPathRetry();
         _pendingRemoteHostId = null;
         _pathChallengeData = null;
+    }
+
+    /** Caller holds _migrationLock. */
+    private void cancelPathRetry() {
+        if (_deferredPathRetry != null) {
+            _deferredPathRetry.cancel();
+            _deferredPathRetry = null;
+        }
+    }
+
+    /** Caller holds _migrationLock and has consumed the pending retry, if any. */
+    private void retryPathChallenge(long now) {
+        if (_dead || now - _migrationStarted >= MAX_PATH_CHALLENGE_TIME || !isValidPath(_pendingRemoteHostId)) {
+            clearMigration();
+            return;
+        }
+        _migrationRetryDelay *= 2;
+        _migrationNextSendTime = now + _migrationRetryDelay;
+        _pathChallengeSendCount++;
+        sendPathChallenge(_pendingRemoteHostId);
+        setLastSendTime(_context.clock().now());
+    }
+
+    void schedulePathRetry(SimpleTimer2.TimedEvent event, long delay) {
+        event.schedule(delay);
+    }
+
+    private class PathRetry extends SimpleTimer2.TimedEvent {
+        PathRetry() { super(_context.simpleTimer2()); }
+
+        public void timeReached() {
+            synchronized (_migrationLock) {
+                // A cancelled callback may already be running while another attempt starts.
+                if (_deferredPathRetry != this)
+                    return;
+                long now = pathValidationTime();
+                if (now < _migrationNextSendTime) {
+                    schedulePathRetry(this, _migrationNextSendTime - now);
+                    return;
+                }
+                _deferredPathRetry = null;
+                retryPathChallenge(now);
+            }
+        }
     }
 
     /** Caller holds _migrationLock. */

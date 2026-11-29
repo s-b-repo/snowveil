@@ -1,8 +1,9 @@
 s-b-repo I2P 2.14.1-1
 Cumulative local release, 29 November 2026
 
-Use dist/nat-recovery-20261129/ for this release. It contains the consolidated
-fork and the newer SSU2 NAT address-change and privacy fixes.
+Use dist/nat-retry-20261129/ for this release. It contains the consolidated
+fork, SSU2 NAT address-change support and the bounded retry for a lost
+path challenge when a peer goes quiet after a burst.
 
   i2pinstall-linux-x86_64.jar   Fresh Linux x86_64 installation
   i2pupdate.zip                 Full manual update for an existing installation
@@ -12,7 +13,7 @@ fork and the newer SSU2 NAT address-change and privacy fixes.
 
 For a fresh Linux installation, run Java 17 or newer.
 
-  java -jar dist/nat-recovery-20261129/i2pinstall-linux-x86_64.jar -console
+  java -jar dist/nat-retry-20261129/i2pinstall-linux-x86_64.jar -console
 
 For an existing writable installation, copy i2pupdate.zip to the I2P install
 directory and restart I2P. If running without the service wrapper, start I2P

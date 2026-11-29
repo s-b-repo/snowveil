@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Queue;
 
 import com.southernstorm.noise.protocol.ChaChaPolyCipherState;
@@ -12,6 +13,7 @@ import net.i2p.data.Hash;
 import net.i2p.router.RouterContext;
 import net.i2p.util.RandomSource;
 import net.i2p.util.Log;
+import net.i2p.util.SimpleTimer2;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -26,6 +28,8 @@ public class PeerState2MigrationTest {
     private final RouterContext context = mock(RouterContext.class, RETURNS_DEEP_STUBS);
     private final Log log = mock(Log.class);
     private final Queue<UDPPacket> sent = new ArrayDeque<>();
+    private final Queue<SimpleTimer2.TimedEvent> timers = new ArrayDeque<>();
+    private long scheduledDelay;
     private long now;
     private PeerState2 alice, bob;
     private PacketBuilder2 builder;
@@ -76,6 +80,10 @@ public class PeerState2MigrationTest {
                               cipher(sendKey), cipher(receiveKey), sendId, receiveId,
                               sendHeader, sendHeader, receiveHeader, 2, false) {
             @Override long pathValidationTime() { return now; }
+            @Override void schedulePathRetry(SimpleTimer2.TimedEvent event, long delay) {
+                scheduledDelay = delay;
+                timers.add(event);
+            }
             // The test delivers datagrams explicitly. Suppress asynchronous ACK-only packets.
             @Override protected void messagePartiallyReceived(long receivedAt) { setLastReceiveTime(receivedAt); }
         };
@@ -133,6 +141,84 @@ public class PeerState2MigrationTest {
         UDPPacket ping = builder.buildPing(bob);
         assertEquals(NEW_ALICE.getSocketAddress(), ping.getPacket().getSocketAddress());
         arrive(alice, BOB, ping);
+    }
+
+    @Test
+    public void burstBeforeTimeoutRecoversWithoutAThirdPacket() throws Exception {
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        assertTrue(timers.isEmpty());
+        now = 100;
+        for (int i = 0; i < 3; i++)
+            arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        assertEquals(1, timers.size());
+        verify(context.statManager(), times(1)).addRateData(eq("udp.congestionOccurred"), anyLong());
+        assertEquals(900, scheduledDelay);
+        assertTrue(sent.isEmpty());
+        now = 999;
+        timers.remove().timeReached();
+        assertTrue(sent.isEmpty());
+        assertEquals(1, scheduledDelay);
+        now = 1000;
+        timers.remove().timeReached();
+        arrive(alice, BOB, take(NEW_ALICE));
+        arrive(bob, NEW_ALICE, take(BOB));
+        assertEquals(NEW_ALICE, bob.getRemoteHostId());
+        assertTrue(timers.isEmpty());
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    public void queuedRetryCannotProbeAfterCancellationOrBlocklisting() throws Exception {
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        SimpleTimer2.TimedEvent stale = timers.remove();
+        arrive(bob, ALICE, builder.buildPing(alice));
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        now = 1000;
+        stale.timeReached();
+        assertTrue(sent.isEmpty());
+        when(context.blocklist().isBlocklisted(NEW_ALICE.getIP())).thenReturn(true);
+        timers.remove().timeReached();
+        assertTrue(sent.isEmpty());
+        assertEquals(ALICE, bob.getRemoteHostId());
+    }
+
+    @Test
+    public void lateTimerAndTornDownSessionCannotSend() throws Exception {
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        now = 30000;
+        timers.remove().timeReached();
+        assertTrue(sent.isEmpty());
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        bob.dropOutbound();
+        now += 1000;
+        timers.remove().timeReached();
+        assertTrue(sent.isEmpty());
+    }
+
+    @Test
+    public void invalidAuthenticationCannotScheduleRetryOrLogPeerMetadata() throws Exception {
+        arrive(bob, NEW_ALICE, builder.buildPing(alice));
+        take(NEW_ALICE).release();
+        clearInvocations(log);
+        when(log.shouldDebug()).thenReturn(true);
+        UDPPacket damaged = builder.buildPacket(Collections.emptyList(),
+                Collections.singletonList(new SSU2Payload.PaddingBlock(128)), alice);
+        // Change authenticated payload data while retaining the encrypted header sampling bytes.
+        damaged.getPacket().getData()[SSU2Util.SHORT_HEADER_SIZE] ^= 1;
+        arrive(bob, NEW_ALICE, damaged);
+        verify(log).debug("SSU2 data packet authentication failed");
+        verify(log, never()).warn(anyString());
+        assertTrue(timers.isEmpty());
+        assertTrue(sent.isEmpty());
     }
 
     @Test

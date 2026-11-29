@@ -18,15 +18,25 @@ change and then send to the old IP paired with the new port.
 | --- | --- |
 | A peer reports our external address | Two consecutive observations must agree within ten minutes, from distinct router identities on distinct IPv4 /16 or IPv6 /32 prefixes. IPv4 without UPnP requires agreement on the port as well as the IP. IPv6 and UPnP retain the local port policy. |
 | Authenticated session traffic arrives from a new endpoint | A fresh packet with the highest received number can start one challenge for a valid endpoint in the same address family. Application data continues to the established endpoint during validation. |
-| The first challenge is lost | Fresh traffic from the candidate can trigger a retry after the session’s retransmission timeout, initially bounded to 1–5 seconds. The delay doubles on each retry. Each attempt allows four challenge sends in total and expires after 30 seconds. |
+| The first challenge is lost | A second authenticated datagram from the candidate earns a retry. If it arrives early, one timer sends the challenge when the session’s retransmission timeout elapses (initially 1–5 seconds). A burst earns at most one pending retry. The delay doubles after each retry. Each attempt allows four sends and expires after 30 seconds. |
 | A challenge arrives from a new endpoint | The router addresses the response to the source after checking the address, port and blocklists. Replies to unvalidated endpoints share a limit of one per second per session. |
 | A response arrives | A timely match on both the challenge and candidate endpoint permits the move if the session still owns its original endpoint and connection ID, and the candidate endpoint is free. A packet from the established path cancels pending validation. |
 
 Peer address reports retain the reporter identity and network prefix for the
 agreement check. Reports more than ten minutes apart require new corroboration,
 which can delay discovery on a router with very few peers. The report and
-migration diagnostics omit the pair of endpoints. The SSU2 frame-overrun error
-and data-packet exception handler omit packet contents.
+migration diagnostics omit the pair of endpoints. Routine bad data headers,
+authentication failures and duplicates use debug-level messages that omit peer
+addresses and connection IDs. The SSU2 frame-overrun error and data-packet
+exception handler omit packet contents.
+
+Only the start of a valid candidate check signals congestion. An early candidate
+packet previously lost its chance to trigger a retry. With the timer, two packets
+sent close together can recover a session even if the peer then falls silent.
+The callback rechecks the endpoint policy, session lifetime and deadline under
+the same lock as packet processing. Cancellation invalidates the callback even
+if a new validation starts before it runs. A single packet still earns only
+the initial challenge.
 
 The packet regressions use two established sessions and deliver encrypted
 datagrams in memory. They cover a lost challenge, IP and port changes, retry
