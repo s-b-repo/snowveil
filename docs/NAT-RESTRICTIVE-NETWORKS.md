@@ -67,7 +67,9 @@ importing a reseed file. See the official
 [console configuration guide](https://www.i2p.net/en/docs/guides/router-console-config/).
 A reseed proxy only fetches initial peer information: this Java router's NIO
 NTCP implementation does not route peer connections through the reseed proxy
-or Java HTTP/SOCKS proxy properties.
+or Java HTTP/SOCKS proxy properties. The later `i2np.ntcp.proxy` setting does route
+them, and reseeding, through a SOCKS 5 or HTTP proxy; see
+[censorship-resistant peer connections](CENSORSHIP-RESISTANT-TRANSPORT.md).
 
 ## Reproducing verification
 

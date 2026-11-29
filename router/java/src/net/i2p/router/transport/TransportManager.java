@@ -115,10 +115,12 @@ public class TransportManager implements TransportEventListener {
         _pluggableTransports = new HashMap<String, Transport>(2);
 
         boolean isProxied = isProxied();
-        boolean enableUPnP = !isProxied && _context.getBooleanPropertyDefaultTrue(PROP_ENABLE_UPNP);
+        // UDP cannot use the NTCP proxy, and UPnP would expose a local listener
+        boolean ntcpProxy = NTCPTransport.isProxyConfigured(context);
+        boolean enableUPnP = !isProxied && !ntcpProxy && _context.getBooleanPropertyDefaultTrue(PROP_ENABLE_UPNP);
         _upnpManager = enableUPnP ? new UPnPManager(context, this) : null;
         _upnpRefresher = enableUPnP ? new UPnPRefresher() : null;
-        _enableUDP = _context.getBooleanPropertyDefaultTrue(PROP_ENABLE_UDP);
+        _enableUDP = isUDPEnabled(context);
         _enableNTCP1 = false;
         boolean enableNTCP2 = isNTCPEnabled(context);
         // always created, even if NTCP2 is not enabled, because ratchet needs it
@@ -138,7 +140,7 @@ public class TransportManager implements TransportEventListener {
         String proxy = System.getProperty(PROP_JAVA_PROXY1);
         if (proxy != null && proxy.length() > 0) {
             String msg = "UPnP disabled by system property " + PROP_JAVA_PROXY1 + '=' + proxy +
-                         "\nI2P connections will not be proxied." +
+                         "\nI2P connections will not be proxied; set " + NTCPTransport.PROP_PROXY + " to proxy them." +
                          "\nReseeding will be proxied.";
             System.out.println(msg);
             _log.logAlways(Log.WARN, msg);
@@ -152,7 +154,7 @@ public class TransportManager implements TransportEventListener {
                 List<Proxy> p = ps.select(new URI("socket://192.168.1.1:1234"));
                 if (p.get(0).type() != Proxy.Type.DIRECT) {
                     String msg = "UPnP disabled by system property " + PROP_JAVA_PROXY2 + "=true" +
-                                 "\nI2P connections will not be proxied." +
+                                 "\nI2P connections will not be proxied; set " + NTCPTransport.PROP_PROXY + " to proxy them." +
                                  "\nReseeding will be proxied.";
                     System.out.println(msg);
                     _log.logAlways(Log.WARN, msg);
@@ -272,6 +274,17 @@ public class TransportManager implements TransportEventListener {
     
     public static boolean isNTCPEnabled(RouterContext ctx) {
         return ctx.getBooleanPropertyDefaultTrue(PROP_ENABLE_NTCP);
+    }
+
+    /**
+     *  SSU2 is disabled when configured off, and whenever an NTCP2 outbound proxy
+     *  is configured, because UDP to peers would bypass the proxy.
+     *
+     *  @since 0.9.72
+     */
+    public static boolean isUDPEnabled(RouterContext ctx) {
+        return ctx.getBooleanPropertyDefaultTrue(PROP_ENABLE_UDP) &&
+               !NTCPTransport.isProxyConfigured(ctx);
     }
     
     /**

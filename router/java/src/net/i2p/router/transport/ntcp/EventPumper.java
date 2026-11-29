@@ -59,6 +59,9 @@ class EventPumper implements Runnable {
     private final NTCPTransport _transport;
     private final ObjectCounter<String> _blockedIPs;
     private long _expireIdleWriteTime;
+    /** pumper thread only */
+    private long _lastProxyError;
+    private static final long PROXY_ERROR_INTERVAL = 5*60*1000;
     private static final boolean _useDirect = false;
     private final boolean _nodelay;
     
@@ -286,7 +289,10 @@ class EventPumper implements Runnable {
                                 }
 
                                 synchronized(con.getWriteLock()) {
+                                    // During a proxy exchange, NTCP2 message 1 is queued but must
+                                    // wait; outboundConnected() requests its write afterwards.
                                     if ( (!con.isWriteBufEmpty()) &&
+                                         con.getProxyHandshake() == null &&
                                          ((key.interestOps() & SelectionKey.OP_WRITE) == 0) ) {
                                         // the data queued to be sent has already passed through
                                         // the bw limiter and really just wants to get shoved
@@ -612,19 +618,31 @@ class EventPumper implements Runnable {
                     chan.socket().setTcpNoDelay(true);
                 // key was already set when the channel was created, why do it again here?
                 con.setKey(key);
+                ProxyHandshake handshake = con.getProxyHandshake();
+                if (handshake != null) {
+                    // connected to the proxy, not yet to the peer
+                    startProxyHandshake(con, key, handshake);
+                    return;
+                }
                 con.outboundConnected();
                 _context.statManager().addRateData("ntcp.connectSuccessful", 1);
             } else {
                 con.closeOnTimeout("connect failed", null);
-                _transport.markUnreachable(con.getRemotePeer().calculateHash());
+                if (!con.isProxied())
+                    _transport.markUnreachable(con.getRemotePeer().calculateHash());
                 _context.statManager().addRateData("ntcp.connectFailedTimeout", 1);
             }
         } catch (IOException ioe) {   // this is the usual failure path for a timeout or connect refused
+            _context.statManager().addRateData("ntcp.connectFailedTimeoutIOE", 1);
+            if (con.isProxied()) {
+                // could not reach the proxy itself
+                proxyFailed(con, ioe);
+                return;
+            }
             if (_log.shouldLog(Log.INFO))
                 _log.info("Failed outbound " + con, ioe);
             con.closeOnTimeout("connect failed", ioe);
             _transport.markUnreachable(con.getRemotePeer().calculateHash());
-            _context.statManager().addRateData("ntcp.connectFailedTimeoutIOE", 1);
         } catch (NoConnectionPendingException ncpe) {
             // ignore
             if (_log.shouldLog(Log.WARN))
@@ -649,6 +667,11 @@ class EventPumper implements Runnable {
      */
     private void processRead(SelectionKey key) {
         final NTCPConnection con = (NTCPConnection)key.attachment();
+        ProxyHandshake handshake = con.getProxyHandshake();
+        if (handshake != null) {
+            processProxyRead(con, key, handshake);
+            return;
+        }
         final SocketChannel chan = con.getChannel();
         ByteBuffer buf = null;
         try {
@@ -818,6 +841,25 @@ class EventPumper implements Runnable {
     public boolean processWrite(final NTCPConnection con, final SelectionKey key) {
         boolean rv = false;
         final SocketChannel chan = con.getChannel();
+        ProxyHandshake handshake = con.getProxyHandshake();
+        if (handshake != null) {
+            // Only the proxy request may be written. NTCP2 message 1 is already
+            // queued, and outboundConnected() requests its write once the proxy
+            // has connected to the peer.
+            try {
+                if (handshake.flush(chan)) {
+                    clearInterest(key, SelectionKey.OP_WRITE);
+                } else {
+                    setInterest(key, SelectionKey.OP_WRITE);
+                    return false;
+                }
+            } catch (IOException ioe) {
+                proxyFailed(con, ioe);
+            } catch (CancelledKeyException cke) {
+                con.close();
+            }
+            return true;
+        }
         try {
             synchronized(con.getWriteLock()) {
                 while (true) {
@@ -881,6 +923,11 @@ class EventPumper implements Runnable {
      */
     private void runDelayedEvents() {
         NTCPConnection con;
+        // Register new outbound connections first. A connection's message 1 write request
+        // is queued right after its registration request, and would otherwise be
+        // discarded below because the connection does not have a key yet.
+        registerConnections();
+
         while ((con = _wantsRead.poll()) != null) {
             SelectionKey key = con.getKey();
             try {
@@ -942,7 +989,25 @@ class EventPumper implements Runnable {
                 if (_log.shouldLog(Log.WARN)) _log.warn("Error registering", cce);
             }
         }
-        
+
+        // pick up any registered while the queues above were processed
+        registerConnections();
+
+        long now = System.currentTimeMillis();
+        if (_lastExpired + 1000 <= now) {
+            expireTimedOut();
+            _lastExpired = now;
+        }
+    }
+
+    /**
+     *  Register and start connecting all queued outbound connections.
+     *  Pumper thread only.
+     *
+     *  @since 0.9.72 moved from runDelayedEvents()
+     */
+    private void registerConnections() {
+        NTCPConnection con;
         while ((con = _wantsConRegister.poll()) != null) {
             final SocketChannel schan = con.getChannel();
             try {
@@ -950,13 +1015,22 @@ class EventPumper implements Runnable {
                 key.attach(con);
                 con.setKey(key);
                 RouterAddress naddr = con.getRemoteAddress();
+                boolean proxied = con.getProxyHandshake() != null;
                 try {
                     // no DNS lookups, do not use hostnames
                     int port = naddr.getPort();
                     byte[] ip = naddr.getIP();
                     if (port <= 0 || ip == null)
                         throw new IOException("Invalid NTCP address: " + naddr);
-                    InetSocketAddress saddr = new InetSocketAddress(InetAddress.getByAddress(ip), port);
+                    InetSocketAddress saddr;
+                    if (proxied) {
+                        // the proxy is asked for the peer's address after connecting
+                        saddr = _transport.getProxyAddress();
+                        if (saddr == null)
+                            throw new IOException("NTCP proxy is not available");
+                    } else {
+                        saddr = new InetSocketAddress(InetAddress.getByAddress(ip), port);
+                    }
                     boolean connected = schan.connect(saddr);
                     if (connected) {
                         // Never happens, we use nonblocking
@@ -964,15 +1038,20 @@ class EventPumper implements Runnable {
                         processConnect(key);
                     }
                 } catch (IOException ioe) {
-                    if (_log.shouldLog(Log.WARN))
-                        _log.warn("error connecting to " + Addresses.toString(naddr.getIP(), naddr.getPort()), ioe);
                     _context.statManager().addRateData("ntcp.connectFailedIOE", 1);
-                    _transport.markUnreachable(con.getRemotePeer().calculateHash());
-                    con.close(true);
-                } catch (UnresolvedAddressException uae) {                    
+                    if (proxied) {
+                        proxyFailed(con, ioe);
+                    } else {
+                        if (_log.shouldLog(Log.WARN))
+                            _log.warn("error connecting to " + Addresses.toString(naddr.getIP(), naddr.getPort()), ioe);
+                        _transport.markUnreachable(con.getRemotePeer().calculateHash());
+                        con.close(true);
+                    }
+                } catch (UnresolvedAddressException uae) {
                     if (_log.shouldLog(Log.WARN)) _log.warn("unresolved address connecting", uae);
                     //_context.statManager().addRateData("ntcp.connectFailedUnresolved", 1);
-                    _transport.markUnreachable(con.getRemotePeer().calculateHash());
+                    if (!proxied)
+                        _transport.markUnreachable(con.getRemotePeer().calculateHash());
                     con.close(true);
                 } catch (CancelledKeyException cke) {
                     con.close(false);
@@ -981,12 +1060,81 @@ class EventPumper implements Runnable {
                 if (_log.shouldLog(Log.WARN)) _log.warn("Error registering", cce);
             }
         }
-        
-        long now = System.currentTimeMillis();
-        if (_lastExpired + 1000 <= now) {
-            expireTimedOut();
-            _lastExpired = now;
+    }
+
+    /**
+     *  Connected to the proxy. Send its request; reads drive the rest.
+     *  Pumper thread only.
+     *
+     *  @since 0.9.72
+     */
+    private void startProxyHandshake(NTCPConnection con, SelectionKey key, ProxyHandshake handshake) {
+        try {
+            setInterest(key, SelectionKey.OP_READ);
+            if (!handshake.flush(con.getChannel()))
+                setInterest(key, SelectionKey.OP_WRITE);
+        } catch (IOException ioe) {
+            proxyFailed(con, ioe);
+        } catch (CancelledKeyException cke) {
+            con.close();
         }
+    }
+
+    /**
+     *  Read the proxy's reply. Once the proxy is connected to the peer,
+     *  start the NTCP2 handshake exactly as for a direct connection.
+     *  Pumper thread only.
+     *
+     *  @since 0.9.72
+     */
+    private void processProxyRead(NTCPConnection con, SelectionKey key, ProxyHandshake handshake) {
+        try {
+            if (handshake.read(con.getChannel())) {
+                con.proxyHandshakeComplete();
+                _context.statManager().addRateData("ntcp.proxyConnectSuccessful", 1);
+                con.outboundConnected();
+                _context.statManager().addRateData("ntcp.connectSuccessful", 1);
+            } else if (!handshake.flush(con.getChannel())) {
+                setInterest(key, SelectionKey.OP_WRITE);
+            }
+        } catch (IOException ioe) {
+            proxyFailed(con, ioe);
+        } catch (CancelledKeyException cke) {
+            con.close();
+        }
+    }
+
+    /**
+     *  A proxy failure only counts against the peer when the proxy says the
+     *  peer could not be reached. A missing, misconfigured or failing proxy
+     *  says nothing about the peer, and must never cause a direct connection.
+     *
+     *  @since 0.9.72
+     */
+    private void proxyFailed(NTCPConnection con, IOException ioe) {
+        boolean targetFailed = ioe instanceof ProxyHandshake.ProxyException &&
+                               ((ProxyHandshake.ProxyException) ioe).isTargetUnreachable();
+        if (targetFailed) {
+            _context.statManager().addRateData("ntcp.proxyTargetUnreachable", 1);
+            if (_log.shouldInfo())
+                _log.info("Proxy could not reach peer: " + ioe.getMessage());
+            RouterIdentity peer = con.getRemotePeer();
+            if (peer != null)
+                _transport.markUnreachable(peer.calculateHash());
+        } else {
+            _context.statManager().addRateData("ntcp.proxyFailed", 1);
+            long now = _context.clock().now();
+            if (now - _lastProxyError > PROXY_ERROR_INTERVAL) {
+                _lastProxyError = now;
+                _log.error("NTCP outbound proxy failed (" + ioe.getMessage() +
+                           "). Peers cannot be reached while it fails; check that the proxy is running.");
+            } else if (_log.shouldInfo()) {
+                _log.info("NTCP outbound proxy failure: " + ioe.getMessage());
+            }
+        }
+        // Destroys the handshake state. The reason is enough: a stack trace from this
+        // fixed path adds nothing, and target failures are routine through Tor.
+        con.closeOnTimeout("proxy failed: " + ioe.getMessage(), null);
     }
 
     /**

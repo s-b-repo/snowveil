@@ -87,6 +87,10 @@ public class NTCPConnection implements Closeable {
     private final AtomicBoolean _closed = new AtomicBoolean();
     private final RouterAddress _remAddr;
     private RouterIdentity _remotePeer;
+    /** non-null while an outbound proxy exchange is in progress; pumper thread only after setup */
+    private volatile ProxyHandshake _proxyHandshake;
+    /** outbound through a proxy; set before the connection is registered, never cleared */
+    private volatile boolean _isProxied;
     private long _clockSkew; // in seconds
     /**
      * pending unprepared OutNetMessage instances
@@ -284,6 +288,36 @@ public class NTCPConnection implements Closeable {
     public void setChannel(SocketChannel chan) { _chan = chan; }
     public void setKey(SelectionKey key) { _conKey = key; }
 
+    /**
+     *  Outbound only. Connect through a proxy, completing this exchange
+     *  before the NTCP2 handshake starts.
+     *  Must be called before the connection is registered with the EventPumper.
+     *
+     *  @since 0.9.72
+     */
+    void setProxyHandshake(ProxyHandshake handshake) {
+        _proxyHandshake = handshake;
+        _isProxied = true;
+    }
+
+    /**
+     *  @return the proxy exchange still in progress, or null
+     *  @since 0.9.72
+     */
+    ProxyHandshake getProxyHandshake() { return _proxyHandshake; }
+
+    /**
+     *  The proxy is connected to the peer; the NTCP2 handshake may start.
+     *  @since 0.9.72
+     */
+    void proxyHandshakeComplete() { _proxyHandshake = null; }
+
+    /**
+     *  @return true if this outbound connection goes through a proxy
+     *  @since 0.9.72
+     */
+    public boolean isProxied() { return _isProxied; }
+
     public boolean isInbound() { return _isInbound; }
     public boolean isEstablished() { return _establishState.isComplete(); }
 
@@ -291,6 +325,10 @@ public class NTCPConnection implements Closeable {
      *  @since IPv6
      */
     public boolean isIPv6() {
+        if (_isProxied) {
+            byte[] ip = _remAddr.getIP();
+            return ip != null && ip.length == 16;
+        }
         return _chan != null &&
                _chan.socket().getInetAddress() instanceof Inet6Address;
     }
@@ -300,6 +338,9 @@ public class NTCPConnection implements Closeable {
      *  @since 0.9.53
      */
     public byte[] getRemoteIP() {
+        // The socket's peer is the proxy, not the router
+        if (_isProxied)
+            return _remAddr.getIP();
         if (_chan == null)
             return null;
         InetAddress addr = _chan.socket().getInetAddress();
@@ -974,6 +1015,12 @@ public class NTCPConnection implements Closeable {
         }
         try {
             EventPumper.setInterest(_conKey, SelectionKey.OP_READ);
+            // Message 1 is queued by prepareOutbound() before the connection completes.
+            // Its write request is lost if the pumper handled it before registering
+            // this connection's key, or if a proxy exchange cleared OP_WRITE.
+            // Without this, message 1 waits for the pumper's failsafe pass (up to 2 seconds).
+            if (!_writeBufs.isEmpty())
+                EventPumper.setInterest(_conKey, SelectionKey.OP_WRITE);
         } catch (CancelledKeyException cke) {
             try {_chan.close(); } catch (IOException ignored) {}
             return;

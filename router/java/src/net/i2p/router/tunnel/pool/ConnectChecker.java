@@ -49,7 +49,7 @@ public class ConnectChecker {
      *  @since 0.9.34
      */
     protected boolean isSSUDisabled() {
-        return !ctx.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP);
+        return !TransportManager.isUDPEnabled(ctx);
     }
 
     /**

@@ -130,7 +130,7 @@ class FloodfillMonitorJob extends JobImpl {
         // need both transports
         if (!TransportManager.isNTCPEnabled(getContext()))
             return false;
-        if (!getContext().getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP))
+        if (!TransportManager.isUDPEnabled(getContext()))
             return false;
 
         if (getContext().commSystem().isInStrictCountry())

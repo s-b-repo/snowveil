@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
+import net.i2p.I2PAppContext;
 import net.i2p.crypto.EncType;
 import net.i2p.crypto.KeyPair;
 import net.i2p.crypto.SigType;
@@ -111,6 +112,31 @@ public class NTCPTransport extends TransportImpl {
     
     /** this is rarely if ever used, default is to bind to wildcard address */
     public static final String PROP_BIND_INTERFACE = "i2np.ntcp.bindInterface";
+
+    /**
+     *  Send every outbound NTCP2 connection through this proxy, for example
+     *  "socks5://127.0.0.1:9050" or "http://127.0.0.1:8080". See OutboundProxy.
+     *
+     *  When set, even if invalid, the router never connects to peers directly:
+     *  SSU2, UPnP and inbound NTCP2 are disabled, no IP address is published,
+     *  and reseeding uses the same proxy unless a reseed proxy is configured.
+     *  Restart required.
+     *
+     *  @since 0.9.72
+     */
+    public static final String PROP_PROXY = "i2np.ntcp.proxy";
+    /**
+     *  Connecting through a proxy adds its connection to the peer,
+     *  and a proxy such as Tor builds a multi-hop path first.
+     *  @since 0.9.72
+     */
+    static final int PROXY_ESTABLISH_TIMEOUT = 30*1000;
+
+    /** non-null only if PROP_PROXY is set and valid */
+    private final OutboundProxy _proxy;
+    private final InetSocketAddress _proxyAddress;
+    /** PROP_PROXY is set, whether or not it is valid */
+    private final boolean _proxyRequired;
 
     private final NTCPSendFinisher _finisher;
     private final X25519KeyFactory _xdhFactory;
@@ -220,6 +246,32 @@ public class NTCPTransport extends TransportImpl {
         _context.statManager().createRateStat("ntcp.wantsQueuedWrite", "", "ntcp", RATES);
         //_context.statManager().createRateStat("ntcp.write", "", "ntcp", RATES);
         _context.statManager().createRateStat("ntcp.writeError", "", "ntcp", RATES);
+        _context.statManager().createRateStat("ntcp.proxyConnectSuccessful", "Outbound proxy connected to the peer", "ntcp", RATES);
+        _context.statManager().createRateStat("ntcp.proxyFailed", "Outbound proxy unreachable, misconfigured or failed", "ntcp", RATES);
+        _context.statManager().createRateStat("ntcp.proxyTargetUnreachable", "Outbound proxy could not reach the peer", "ntcp", RATES);
+
+        _proxyRequired = isProxyConfigured(ctx);
+        OutboundProxy proxy = null;
+        InetSocketAddress proxyAddress = null;
+        if (_proxyRequired) {
+            try {
+                proxy = OutboundProxy.parse(ctx.getProperty(PROP_PROXY));
+                proxyAddress = proxy.resolve();
+                _log.logAlways(Log.WARN, "NTCP2 connects to peers only through the " + proxy +
+                                         "; SSU2, UPnP and inbound connections are disabled");
+            } catch (IllegalArgumentException iae) {
+                proxy = null;
+                _log.log(Log.CRIT, "Invalid " + PROP_PROXY + " setting (" + iae.getMessage() +
+                                   "); no peer connections will be made until it is corrected");
+            } catch (UnknownHostException uhe) {
+                proxy = null;
+                _log.log(Log.CRIT, "Cannot resolve the " + PROP_PROXY + " host" +
+                                   "; no peer connections will be made until it is corrected");
+            }
+        }
+        _proxy = proxy;
+        _proxyAddress = proxyAddress;
+
         _endpoints = new HashSet<InetSocketAddress>(4);
         _establishing = new ConcurrentHashSet<NTCPConnection>(16);
         _conLock = new Object();
@@ -296,6 +348,29 @@ public class NTCPTransport extends TransportImpl {
     }
     
     /**
+     *  Is an outbound proxy configured? True even if the setting is invalid,
+     *  so that callers fail closed rather than connecting directly.
+     *
+     *  @since 0.9.72
+     */
+    public static boolean isProxyConfigured(I2PAppContext ctx) {
+        String proxy = ctx.getProperty(PROP_PROXY);
+        return proxy != null && proxy.trim().length() > 0;
+    }
+
+    /**
+     *  @return the configured proxy, or null if none is configured or it is invalid
+     *  @since 0.9.72
+     */
+    public OutboundProxy getProxy() { return _proxy; }
+
+    /**
+     *  @return the resolved proxy address, or null if no valid proxy is configured
+     *  @since 0.9.72
+     */
+    InetSocketAddress getProxyAddress() { return _proxyAddress; }
+
+    /**
      *  Pick a port if not previously configured.
      *  Only if UDP is disabled.
      *
@@ -303,7 +378,7 @@ public class NTCPTransport extends TransportImpl {
      *  @since 0.9.39
      */
     private int setupPort() {
-        if (_context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP))
+        if (TransportManager.isUDPEnabled(_context) || isProxyConfigured(_context))
             return -1;
         int port = getRequestedPort();
         if (port > 0 && !TransportUtil.isValidPort(port)) {
@@ -385,9 +460,14 @@ public class NTCPTransport extends TransportImpl {
                     RouterAddress addr = getTargetAddress(target);
                     if (addr != null) {
                         newVersion = getNTCPVersion(addr);
+                        // A configured but unusable proxy must never fall back to a direct connection
+                        if (_proxyRequired && _proxy == null)
+                            newVersion = 0;
                         if (newVersion != 0) {
                             try {
                                 con = new NTCPConnection(_context, this, ident, addr, newVersion);
+                                if (_proxy != null)
+                                    con.setProxyHandshake(_proxy.newHandshake(addr.getIP(), addr.getPort()));
                                 establishing(con);
                                 //if (_log.shouldLog(Log.DEBUG))
                                 //    _log.debug("Send on a new con: " + con + " at " + addr + " for " + ih);
@@ -397,6 +477,12 @@ public class NTCPTransport extends TransportImpl {
                                 if (_log.shouldWarn())
                                     _log.warn("bad address? " + target, dfe);
                                 _context.banlist().banlistRouter(ih, "Bad address", null, STYLE, _context.clock().now() + 15*60*1000L);
+                                fail = true;
+                            } catch (IllegalArgumentException iae) {
+                                // proxy request for an address getTargetAddress() accepted
+                                if (_log.shouldWarn())
+                                    _log.warn("Cannot proxy to " + ih.toBase64() + ": " + iae.getMessage());
+                                markUnreachable(ih);
                                 fail = true;
                             }
                         } else {
@@ -521,6 +607,9 @@ public class NTCPTransport extends TransportImpl {
 
     public TransportBid bid(RouterInfo toAddress, int dataSize) {
         if (!isAlive())
+            return null;
+        // fail closed: an unusable proxy setting must not lead to direct connections
+        if (_proxyRequired && _proxy == null)
             return null;
         // passed in dataSize assumes 16 byte header, if NTCP2 then
         // we have a 9-byte header so there's 7 to spare
@@ -650,6 +739,17 @@ public class NTCPTransport extends TransportImpl {
      */
     private boolean isValid(byte addr[]) {
         if (addr == null) return false;
+        if (_proxyRequired) {
+            // The proxy connects to the peer, so local IPv6 availability is irrelevant.
+            // IPv4 is the family a proxy (and every Tor exit) reliably supports,
+            // so use IPv6 only when configured to require or prefer it.
+            if (!isPubliclyRoutable(addr))
+                return false;
+            TransportUtil.IPv6Config config = getIPv6Config();
+            if (addr.length == 16)
+                return config == IPV6_ONLY || config == IPV6_FORCE_ON;
+            return config != IPV6_ONLY;
+        }
         if (isPubliclyRoutable(addr) &&
             (addr.length != 16 || _haveIPv6Address))
             return true;
@@ -875,8 +975,13 @@ public class NTCPTransport extends TransportImpl {
         if (_log.shouldLog(Log.WARN)) _log.warn("Starting NTCP transport listening");
 
         startIt();
+        if (_proxyRequired) {
+            // Outbound only: no listener, and no IP or port published
+            setOutboundNTCP2Address();
+            return;
+        }
         RouterAddress addr = configureLocalAddress();
-        boolean ssuDisabled = !_context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP);
+        boolean ssuDisabled = !TransportManager.isUDPEnabled(_context);
         int port;
         if (addr != null)
             // probably not set
@@ -1242,7 +1347,8 @@ public class NTCPTransport extends TransportImpl {
                 NTCPConnection con = iter.next();
                 if (con.isClosed() || con.isEstablished()) {
                     iter.remove();
-                } else if (con.getTimeSinceCreated(now) > ESTABLISH_TIMEOUT) {
+                } else if (con.getTimeSinceCreated(now) >
+                           (con.isProxied() ? PROXY_ESTABLISH_TIMEOUT : ESTABLISH_TIMEOUT)) {
                     iter.remove();
                     con.close();
                     expired++;
@@ -1532,6 +1638,10 @@ public class NTCPTransport extends TransportImpl {
      */
     @Override
     public void externalAddressReceived(AddressSource source, byte[] ip, int port) {
+        // Through a proxy we are outbound only. Never learn, bind or publish a
+        // local, configured or UPnP address, which would reveal our IP in the netDb.
+        if (_proxyRequired)
+            return;
         if (_log.shouldLog(Log.WARN))
             _log.warn("Received address: " + Addresses.toString(ip, port) + " from: " + source, new Exception());
         if ((source == SOURCE_INTERFACE || source == SOURCE_SSU)
@@ -1557,7 +1667,7 @@ public class NTCPTransport extends TransportImpl {
             return;
         }
         // ignore UPnP for now, get everything from SSU if it's enabled
-        boolean ssuEnabled = _context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP);
+        boolean ssuEnabled = TransportManager.isUDPEnabled(_context);
         if (source != SOURCE_SSU && ssuEnabled)
             return;
         Status old = ssuEnabled ? null : getReachabilityStatus();
@@ -1586,10 +1696,13 @@ public class NTCPTransport extends TransportImpl {
      */
     @Override
     public void externalAddressRemoved(AddressSource source, boolean ipv6) {
+        // keep the outbound-only address
+        if (_proxyRequired)
+            return;
         if (_log.shouldWarn())
             _log.warn("Removing address, ipv6? " + ipv6 + " from: " + source, new Exception());
         // ignore UPnP for now, get everything from SSU if it's enabled
-        boolean ssuEnabled = _context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP);
+        boolean ssuEnabled = TransportManager.isUDPEnabled(_context);
         if (source != SOURCE_SSU && ssuEnabled)
             return;
         Status old = ssuEnabled ? null : getReachabilityStatus();
@@ -1892,6 +2005,9 @@ public class NTCPTransport extends TransportImpl {
             return Status.REJECT_UNSOLICITED;
         if (!isAlive())
             return Status.UNKNOWN;
+        // Outbound only through a proxy, known at startup; there is nothing to test
+        if (_proxyRequired)
+            return Status.REJECT_UNSOLICITED;
         TransportUtil.IPv6Config config = getIPv6Config();
         boolean v4Disabled, v6Disabled;
         if (config == IPV6_DISABLED) {
@@ -1906,7 +2022,7 @@ public class NTCPTransport extends TransportImpl {
         }
         boolean hasV4 = !fwV4 && getCurrentAddress(false) != null;
         boolean hasV6 = !fwV6 && (getCurrentAddress(true) != null || config == IPV6_FORCE_ON);
-        boolean showFirewalled = !_context.getBooleanPropertyDefaultTrue(TransportManager.PROP_ENABLE_UDP) &&
+        boolean showFirewalled = !TransportManager.isUDPEnabled(_context) &&
                                  _context.router().getUptime() > 10*60*1000;
         if (!hasV4 && !hasV6) {
             return showFirewalled ? Status.REJECT_UNSOLICITED : Status.UNKNOWN;

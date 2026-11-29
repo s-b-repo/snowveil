@@ -3,6 +3,7 @@ package net.i2p.router.transport.udp;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.nio.channels.SocketChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -21,6 +22,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.i2p.I2PAppContext;
+import net.i2p.data.DataHelper;
 import net.i2p.data.Hash;
 import net.i2p.data.i2np.DatabaseLookupMessage;
 import net.i2p.data.router.RouterAddress;
@@ -31,6 +33,8 @@ import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
 import net.i2p.router.TunnelInfo;
 import net.i2p.router.transport.Transport;
+import net.i2p.router.transport.ntcp.NTCPConnection;
+import net.i2p.router.transport.ntcp.NTCPTransport;
 import net.i2p.router.tunnel.pool.TunnelPool;
 import net.i2p.stat.RateStat;
 
@@ -47,21 +51,27 @@ public final class LiveRouterSmoke {
         "tunnel.testSuccessLength", "tunnel.testSuccessTime", "tunnel.testExploratoryFailedTime",
         "tunnel.testExploratoryFailedCompletelyTime", "tunnel.testAborted", "tunnel.buildFailFirstHop",
         "udp.outboundEstablishTime", "udp.inboundEstablishTime", "udp.sendIntroRelayTimeout",
-        "udp.relayBadIP", "udp.establishBadIP", "udp.establishRejected", "udp.establishOverflow"
+        "udp.relayBadIP", "udp.establishBadIP", "udp.establishRejected", "udp.establishOverflow",
+        "ntcp.connectSuccessful", "ntcp.proxyConnectSuccessful", "ntcp.proxyFailed",
+        "ntcp.proxyTargetUnreachable", "ntcp.outboundEstablishFailed", "ntcp.failsafeWrites"
     };
+    private static final List<String> MODES =
+        List.of("normal", "firewalled", "ssu2-only", "ntcp2-only", "ntcp2-proxy");
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 2 || args.length > 5)
-            throw new IllegalArgumentException("Usage: LiveRouterSmoke REPO RUNTIME [SECONDS=720] [PORT=24741] [normal|firewalled|ssu2-only|ntcp2-only]");
+        if (args.length < 2 || args.length > 6)
+            throw new IllegalArgumentException("Usage: LiveRouterSmoke REPO RUNTIME [SECONDS=720] [PORT=24741] " +
+                                               "[normal|firewalled|ssu2-only|ntcp2-only|ntcp2-proxy] [PROXY]");
         Path repo = Path.of(args[0]).toAbsolutePath();
         Path runtime = Path.of(args[1]).toAbsolutePath();
         int duration = args.length > 2 ? Integer.parseInt(args[2]) : 720;
         int port = args.length > 3 ? Integer.parseInt(args[3]) : 24741;
         String mode = args.length > 4 ? args[4] : "normal";
-        if (duration < 30 || duration > 3600 || port < 1024 || port > 65535 ||
-            !(mode.equals("normal") || mode.equals("firewalled") || mode.equals("ssu2-only") || mode.equals("ntcp2-only")))
-            throw new IllegalArgumentException("Invalid duration, port or mode");
-        prepare(repo, runtime, port, mode);
+        String proxy = args.length > 5 ? args[5] : null;
+        if (duration < 30 || duration > 3600 || port < 1024 || port > 65535 || !MODES.contains(mode) ||
+            mode.equals("ntcp2-proxy") != (proxy != null))
+            throw new IllegalArgumentException("Invalid duration, port or mode, or proxy without ntcp2-proxy mode");
+        prepare(repo, runtime, port, mode, proxy);
         System.setProperty("I2P_DISABLE_OUTPUT_OVERRIDE", "true");
         Properties env = new Properties();
         for (String kind : new String[] { "base", "config", "router", "app", "log", "pid" })
@@ -115,7 +125,7 @@ public final class LiveRouterSmoke {
         System.exit(0);
     }
 
-    private static void prepare(Path repo, Path runtime, int port, String mode) throws IOException {
+    private static void prepare(Path repo, Path runtime, int port, String mode, String proxy) throws IOException {
         Path marker = runtime.resolve("LIVE-ROUTER-SMOKE");
         if (Files.exists(runtime) && !Files.exists(marker)) {
             try (var entries = Files.list(runtime)) {
@@ -141,9 +151,10 @@ public final class LiveRouterSmoke {
         }
         Properties config = new Properties();
         Path configPath = runtime.resolve("router.config");
-        if (Files.exists(configPath)) {
-            try (var input = Files.newInputStream(configPath)) { config.load(input); }
-        }
+        // I2P's own format: java.util.Properties.store() would escape ':' in values
+        // such as i2np.ntcp.proxy, and the router does not unescape it.
+        if (Files.exists(configPath))
+            DataHelper.loadProps(config, configPath.toFile());
         config.setProperty("i2cp.disableInterface", "true");
         config.setProperty("i2np.upnp.enable", "false");
         config.setProperty("i2np.upnp.ipv6.enable", "false");
@@ -162,6 +173,15 @@ public final class LiveRouterSmoke {
         config.setProperty("i2np.udp.forceIntroducers", Boolean.toString(!mode.equals("normal")));
         config.setProperty("i2np.udp.allowDirect", Boolean.toString(mode.equals("normal")));
         config.setProperty("i2np.ntcp.autoip", mode.equals("normal") ? "true" : "false");
+        if (proxy != null) {
+            // UDP and automatic address detection stay requested, to show that the proxy setting
+            // alone disables SSU2 and keeps every address out of the published router info.
+            config.setProperty(NTCPTransport.PROP_PROXY, proxy);
+            config.setProperty("i2np.udp.enable", "true");
+            config.setProperty("i2np.ntcp.autoip", "true");
+        } else {
+            config.remove(NTCPTransport.PROP_PROXY);
+        }
         config.setProperty("router.inboundPool.length", "2");
         config.setProperty("router.inboundPool.lengthVariance", "0");
         config.setProperty("router.inboundPool.quantity", "2");
@@ -171,9 +191,7 @@ public final class LiveRouterSmoke {
         config.setProperty("router.outboundPool.quantity", "2");
         config.setProperty("router.outboundPool.backupQuantity", "0");
         config.setProperty("stat.full", "true");
-        try (OutputStream output = Files.newOutputStream(configPath)) {
-            config.store(output, "Dedicated bounded live router smoke test");
-        }
+        DataHelper.storeProps(config, configPath.toFile());
         Properties logging = new Properties();
         logging.setProperty("logger.defaultLevel", "WARN");
         logging.setProperty("logger.displayOnScreen", "false");
@@ -226,6 +244,41 @@ public final class LiveRouterSmoke {
                         published++;
         }
         sample.put("publishedIntroducers", published);
+        sample.put("udpTransportPresent", udp != null);
+        int publishedHosts = 0;
+        if (local != null)
+            for (RouterAddress address : local.getAddresses())
+                if (address.getHost() != null)
+                    publishedHosts++;
+        sample.put("publishedAddressesWithHost", publishedHosts);
+        NTCPTransport ntcp = ntcp(context);
+        {
+            // Every socket checked in-process: a proxied connection's channel peer is the proxy.
+            // Always emitted, with zeros before the transport starts.
+            int total = 0, established = 0, proxied = 0, inbound = 0, nonLoopbackSockets = 0;
+            Iterable<NTCPConnection> cons = ntcp != null ? ntcp.getPeers() : Collections.<NTCPConnection>emptyList();
+            for (NTCPConnection con : cons) {
+                total++;
+                if (con.isEstablished())
+                    established++;
+                if (con.isProxied())
+                    proxied++;
+                if (con.isInbound())
+                    inbound++;
+                SocketChannel chan = con.getChannel();
+                if (chan != null && chan.socket().getInetAddress() != null &&
+                    !chan.socket().getInetAddress().isLoopbackAddress())
+                    nonLoopbackSockets++;
+            }
+            Map<String, Object> n = new LinkedHashMap<String, Object>();
+            n.put("connections", total);
+            n.put("established", established);
+            n.put("proxied", proxied);
+            n.put("inbound", inbound);
+            n.put("nonLoopbackSockets", nonLoopbackSockets);
+            n.put("transportPresent", ntcp != null);
+            sample.put("ntcp", n);
+        }
         List<Map<String, Object>> probeSamples = new ArrayList<Map<String, Object>>();
         for (Probe probe : probes) {
             Map<String, Object> result = new LinkedHashMap<String, Object>();
@@ -258,6 +311,13 @@ public final class LiveRouterSmoke {
                 lengths.add(tunnel.getLength() - 1);
         Collections.sort(lengths);
         return lengths;
+    }
+
+    private static NTCPTransport ntcp(RouterContext context) {
+        for (Transport transport : context.commSystem().getTransports().values())
+            if (transport instanceof NTCPTransport)
+                return (NTCPTransport) transport;
+        return null;
     }
 
     private static UDPTransport udp(RouterContext context) {

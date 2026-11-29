@@ -28,6 +28,8 @@ import net.i2p.data.Hash;
 import net.i2p.data.router.RouterInfo;
 import net.i2p.router.RouterClock;
 import net.i2p.router.RouterContext;
+import net.i2p.router.transport.ntcp.NTCPTransport;
+import net.i2p.router.transport.ntcp.OutboundProxy;
 import net.i2p.router.util.EventLog;
 import net.i2p.util.EepGet;
 import net.i2p.util.FileUtil;
@@ -279,6 +281,10 @@ public class Reseeder {
         private final int _proxyPort, _sproxyPort;
         private final boolean _shouldProxyHTTP, _shouldProxySSL;
         private final SSLEepGet.ProxyType _sproxyType;
+        /** proxy credentials, or null */
+        private final String _proxyUser, _proxyPassword, _sproxyUser, _sproxyPassword;
+        /** an NTCP2 outbound proxy is configured, so never fetch directly */
+        private final boolean _directForbidden;
         private SSLEepGet.SSLState _sslState;
         private int _gotDate;
         private long _attemptStarted;
@@ -309,33 +315,111 @@ public class Reseeder {
             }
             _url = url;
             _bandwidths = new ArrayList<Long>(4);
+            String proxyHost = null;
+            int proxyPort = -1;
+            String proxyUser = null, proxyPassword = null;
             if (_context.getBooleanProperty(PROP_PROXY_ENABLE)) {
-                _proxyHost = _context.getProperty(PROP_PROXY_HOST);
-                _proxyPort = _context.getProperty(PROP_PROXY_PORT, -1);
-            } else {
-                _proxyHost = null;
-                _proxyPort = -1;
+                proxyHost = _context.getProperty(PROP_PROXY_HOST);
+                proxyPort = _context.getProperty(PROP_PROXY_PORT, -1);
+                if (_context.getBooleanProperty(PROP_PROXY_AUTH_ENABLE)) {
+                    proxyUser = _context.getProperty(PROP_PROXY_USERNAME);
+                    proxyPassword = _context.getProperty(PROP_PROXY_PASSWORD);
+                }
             }
-            _shouldProxyHTTP = _proxyHost != null && _proxyHost.length() > 0 && _proxyPort > 0;
+            boolean shouldProxyHTTP = proxyHost != null && proxyHost.length() > 0 && proxyPort > 0;
 
             boolean shouldProxySSL = _context.getBooleanProperty(PROP_SPROXY_ENABLE);
             SSLEepGet.ProxyType sproxyType;
+            String sproxyHost;
+            int sproxyPort;
+            String sproxyUser = null, sproxyPassword = null;
             if (shouldProxySSL) {
                 sproxyType = getProxyType();
                 if (sproxyType == SSLEepGet.ProxyType.INTERNAL) {
-                    _sproxyHost = "localhost";
-                    _sproxyPort = _context.portMapper().getPort(PortMapper.SVC_HTTP_PROXY, 4444);
+                    sproxyHost = "localhost";
+                    sproxyPort = _context.portMapper().getPort(PortMapper.SVC_HTTP_PROXY, 4444);
                 } else {
-                    _sproxyHost = _context.getProperty(PROP_SPROXY_HOST);
-                    _sproxyPort = _context.getProperty(PROP_SPROXY_PORT, -1);
+                    sproxyHost = _context.getProperty(PROP_SPROXY_HOST);
+                    sproxyPort = _context.getProperty(PROP_SPROXY_PORT, -1);
+                }
+                if (_context.getBooleanProperty(PROP_SPROXY_AUTH_ENABLE)) {
+                    sproxyUser = _context.getProperty(PROP_SPROXY_USERNAME);
+                    sproxyPassword = _context.getProperty(PROP_SPROXY_PASSWORD);
                 }
             } else {
                 sproxyType = SSLEepGet.ProxyType.NONE;
-                _sproxyHost = null;
-                _sproxyPort = -1;
+                sproxyHost = null;
+                sproxyPort = -1;
             }
-            _shouldProxySSL = shouldProxySSL && _sproxyHost != null && _sproxyHost.length() > 0 && _sproxyPort > 0;
+            shouldProxySSL = shouldProxySSL && sproxyHost != null && sproxyHost.length() > 0 && sproxyPort > 0;
+
+            // The NTCP2 outbound proxy also carries reseeding, unless a reseed proxy
+            // is configured, so reseed servers and the local network never see a
+            // direct request. Without a usable proxy, reseeding fails closed.
+            _directForbidden = NTCPTransport.isProxyConfigured(_context);
+            if (_directForbidden) {
+                OutboundProxy ntcp = null;
+                try {
+                    ntcp = OutboundProxy.parse(_context.getProperty(NTCPTransport.PROP_PROXY));
+                } catch (IllegalArgumentException iae) {}
+                if (ntcp != null) {
+                    if (!shouldProxySSL) {
+                        sproxyType = ntcp.getType() == OutboundProxy.Type.SOCKS5 ? SSLEepGet.ProxyType.SOCKS5
+                                                                               : SSLEepGet.ProxyType.HTTP;
+                        sproxyHost = ntcp.getHost();
+                        sproxyPort = ntcp.getPort();
+                        sproxyUser = ntcp.getUser();
+                        sproxyPassword = ntcp.getPassword();
+                        shouldProxySSL = true;
+                    }
+                    // EepGet sends plain HTTP requests only to an HTTP proxy
+                    if (!shouldProxyHTTP && ntcp.getType() == OutboundProxy.Type.HTTP) {
+                        proxyHost = ntcp.getHost();
+                        proxyPort = ntcp.getPort();
+                        proxyUser = ntcp.getUser();
+                        proxyPassword = ntcp.getPassword();
+                        shouldProxyHTTP = true;
+                    }
+                }
+            }
+            _proxyHost = proxyHost;
+            _proxyPort = proxyPort;
+            _proxyUser = proxyUser;
+            _proxyPassword = proxyPassword;
+            _shouldProxyHTTP = shouldProxyHTTP;
+            _sproxyHost = sproxyHost;
+            _sproxyPort = sproxyPort;
+            _sproxyUser = sproxyUser;
+            _sproxyPassword = sproxyPassword;
+            _shouldProxySSL = shouldProxySSL;
             _sproxyType = _shouldProxySSL ? sproxyType : SSLEepGet.ProxyType.NONE;
+        }
+
+        /**
+         *  @return true if this request must not be made because it would bypass
+         *          the NTCP2 outbound proxy
+         *  @since 0.9.72
+         */
+        private boolean isDirectForbidden(boolean ssl) {
+            if (!_directForbidden || (ssl ? _shouldProxySSL : _shouldProxyHTTP))
+                return false;
+            _log.error("Not reseeding directly because " + NTCPTransport.PROP_PROXY + " is set; " +
+                       (ssl ? "fix that setting or configure an HTTPS reseed proxy"
+                            : "use an HTTPS reseed URL, an HTTP proxy, or a reseed proxy"));
+            return true;
+        }
+
+        /**
+         *  @since 0.9.72
+         */
+        private void addProxyAuthorization(EepGet get, boolean ssl) {
+            if (!(ssl ? _shouldProxySSL : _shouldProxyHTTP))
+                return;
+            String user = ssl ? _sproxyUser : _proxyUser;
+            String password = ssl ? _sproxyPassword : _proxyPassword;
+            if (user != null && user.length() > 0 &&
+                password != null && password.length() > 0)
+                get.addAuthorization(user, password);
         }
 
         /*
@@ -997,6 +1081,8 @@ public class Reseeder {
             OutputStream limited = new ReseedOutputStream(baos, MAX_RESEED_RESPONSE_SIZE);
             EepGet get;
             boolean ssl = "https".equals(url.getScheme());
+            if (isDirectForbidden(ssl))
+                return null;
             if (ssl) {
                 SSLEepGet sslget;
                 if (_sslState == null) {
@@ -1015,24 +1101,12 @@ public class Reseeder {
                         sslget = new SSLEepGet(_context, limited, url.toString(), _sslState);
                 }
                 get = sslget;
-                if (_shouldProxySSL && _context.getBooleanProperty(PROP_SPROXY_AUTH_ENABLE)) {
-                    String user = _context.getProperty(PROP_SPROXY_USERNAME);
-                    String pass = _context.getProperty(PROP_SPROXY_PASSWORD);
-                    if (user != null && user.length() > 0 &&
-                        pass != null && pass.length() > 0)
-                        get.addAuthorization(user, pass);
-                }
+                addProxyAuthorization(get, true);
             } else {
                 // Do a (probably) non-proxied eepget into our ByteArrayOutputStream with 0 retries
                 get = new EepGet(_context, _shouldProxyHTTP, _proxyHost, _proxyPort, 0, 0, MAX_RESEED_RESPONSE_SIZE,
                                  null, limited, url.toString(), false, null, null);
-                if (_shouldProxyHTTP && _context.getBooleanProperty(PROP_PROXY_AUTH_ENABLE)) {
-                    String user = _context.getProperty(PROP_PROXY_USERNAME);
-                    String pass = _context.getProperty(PROP_PROXY_PASSWORD);
-                    if (user != null && user.length() > 0 &&
-                        pass != null && pass.length() > 0)
-                        get.addAuthorization(user, pass);
-                }
+                addProxyAuthorization(get, false);
             }
             if (!url.toString().endsWith("/")) {
                 String minLastMod = RFC822Date.to822Date(_context.clock().now() - MAX_FILE_AGE);
@@ -1073,6 +1147,8 @@ public class Reseeder {
         private boolean fetchURL(URI url, OutputStream out) throws IOException {
             EepGet get;
             boolean ssl = "https".equals(url.getScheme());
+            if (isDirectForbidden(ssl))
+                return false;
             if (ssl) {
                 SSLEepGet sslget;
                 if (_sslState == null) {
@@ -1091,24 +1167,12 @@ public class Reseeder {
                         sslget = new SSLEepGet(_context, out, url.toString(), _sslState);
                 }
                 get = sslget;
-                if (_shouldProxySSL && _context.getBooleanProperty(PROP_SPROXY_AUTH_ENABLE)) {
-                    String user = _context.getProperty(PROP_SPROXY_USERNAME);
-                    String pass = _context.getProperty(PROP_SPROXY_PASSWORD);
-                    if (user != null && user.length() > 0 &&
-                        pass != null && pass.length() > 0)
-                        get.addAuthorization(user, pass);
-                }
+                addProxyAuthorization(get, true);
             } else {
                 // Do a (probably) non-proxied eepget into file with 0 retries
                 get = new EepGet(_context, _shouldProxyHTTP, _proxyHost, _proxyPort, 0, 0, MAX_SU3_RESPONSE_SIZE,
                                  null, out, url.toString(), false, null, null);
-                if (_shouldProxyHTTP && _context.getBooleanProperty(PROP_PROXY_AUTH_ENABLE)) {
-                    String user = _context.getProperty(PROP_PROXY_USERNAME);
-                    String pass = _context.getProperty(PROP_PROXY_PASSWORD);
-                    if (user != null && user.length() > 0 &&
-                        pass != null && pass.length() > 0)
-                        get.addAuthorization(user, pass);
-                }
+                addProxyAuthorization(get, false);
             }
             if (!url.toString().endsWith("/")) {
                 String minLastMod = RFC822Date.to822Date(_context.clock().now() - MAX_FILE_AGE);

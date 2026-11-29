@@ -123,6 +123,8 @@ def evaluate(events, *, process_exit_code=None, min_roundtrips=1,
         evidence.update(durationSeconds=duration, elapsedSeconds=previous_elapsed,
                         successfulRoundtrips=previous_roundtrips,
                         twoHopSamplesBothDirections=len(two_hop_times))
+        if first.get("mode") == "ntcp2-proxy":
+            _proxy_checks(samples, checks, evidence)
     except (InvalidMetrics, TypeError, AttributeError) as error:
         return {"event": "verification", "passed": False, "checks": checks,
                 "failures": [str(error)], "evidence": evidence}
@@ -131,6 +133,50 @@ def evaluate(events, *, process_exit_code=None, min_roundtrips=1,
             "requirements": {"minRoundtrips": min_roundtrips,
                              "minTwoHopSamples": min_two_hop_samples},
             "evidence": evidence}
+
+
+def _stat_events(sample, name):
+    stats = sample.get("stats")
+    value = stats.get(name) if isinstance(stats, dict) else None
+    return _integer(value.get("events") if isinstance(value, dict) else None, name)
+
+
+def _proxy_checks(samples, checks, evidence):
+    """ntcp2-proxy: every peer connection used the proxy and nothing was published."""
+    proxied_max = 0
+    first_firewalled = None
+    no_direct = all_proxied = no_udp = nothing_published = True
+    for sample in samples:
+        ntcp = sample.get("ntcp")
+        if not isinstance(ntcp, dict):
+            raise InvalidMetrics("Missing NTCP connection summary")
+        connections = _integer(ntcp.get("connections"), "ntcp connections")
+        proxied = _integer(ntcp.get("proxied"), "ntcp proxied")
+        if _integer(ntcp.get("nonLoopbackSockets"), "ntcp nonLoopbackSockets") != 0:
+            no_direct = False
+        if proxied != connections or _integer(ntcp.get("inbound"), "ntcp inbound") != 0:
+            all_proxied = False
+        if sample.get("udpTransportPresent") is not False:
+            no_udp = False
+        if _integer(sample.get("publishedAddressesWithHost"), "publishedAddressesWithHost") != 0:
+            nothing_published = False
+        if first_firewalled is None and sample.get("status") == "REJECT_UNSOLICITED":
+            first_firewalled = sample.get("elapsedSeconds")
+        proxied_max = max(proxied_max, proxied)
+    last = samples[-1]
+    proxy_ok = _stat_events(last, "ntcp.proxyConnectSuccessful")
+    connect_ok = _stat_events(last, "ntcp.connectSuccessful")
+    checks["proxyNoDirectPeerSockets"] = no_direct
+    checks["proxyEveryConnectionProxied"] = all_proxied
+    checks["proxyNoUdpTransport"] = no_udp
+    checks["proxyNoPublishedAddress"] = nothing_published
+    checks["proxyConnectionsSucceeded"] = proxy_ok >= 1 and proxy_ok == connect_ok
+    checks["proxyFirewalledAtStartup"] = first_firewalled is not None and first_firewalled <= 30
+    evidence.update(proxyConnectSuccessful=proxy_ok, connectSuccessful=connect_ok,
+                    proxyFailed=_stat_events(last, "ntcp.proxyFailed"),
+                    proxyTargetUnreachable=_stat_events(last, "ntcp.proxyTargetUnreachable"),
+                    maxProxiedConnections=proxied_max,
+                    firstFirewalledSecond=first_firewalled)
 
 
 def verify_file(path, **requirements):

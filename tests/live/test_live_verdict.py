@@ -247,5 +247,70 @@ class LiveVerdictTest(unittest.TestCase):
                     durationSeconds=240, jarSha256=HASHES)
 
 
+
+
+def proxy_recording():
+    events = recording()
+    events[0]["mode"] = "ntcp2-proxy"
+    for sample, status, conns in ((events[1], "UNKNOWN", 0), (events[2], "REJECT_UNSOLICITED", 7)):
+        sample.update(status=status, udpTransportPresent=False, publishedAddressesWithHost=0,
+                      ntcp={"connections": conns, "established": conns, "proxied": conns,
+                            "inbound": 0, "nonLoopbackSockets": 0})
+        for name in ("ntcp.proxyConnectSuccessful", "ntcp.connectSuccessful"):
+            sample["stats"][name] = {"events": conns}
+        for name in ("ntcp.proxyFailed", "ntcp.proxyTargetUnreachable"):
+            sample["stats"][name] = {"events": 0}
+    events[2]["elapsedSeconds"] = 15
+    events.insert(3, copy.deepcopy(events[2]))
+    events[3]["elapsedSeconds"] = 240
+    return events
+
+
+class ProxyVerdictTest(unittest.TestCase):
+    def verdict(self, events):
+        return evaluate(events, process_exit_code=0, expected_hashes=HASHES)
+
+    def test_proxied_run_passes(self):
+        result = self.verdict(proxy_recording())
+        self.assertTrue(result["passed"], result)
+        self.assertEqual(15, result["evidence"]["firstFirewalledSecond"])
+
+    def test_each_leak_fails_the_run(self):
+        leaks = {
+            "proxyNoDirectPeerSockets": lambda s: s["ntcp"].update(nonLoopbackSockets=1),
+            "proxyEveryConnectionProxied": lambda s: s["ntcp"].update(proxied=6),
+            "proxyNoUdpTransport": lambda s: s.update(udpTransportPresent=True),
+            "proxyNoPublishedAddress": lambda s: s.update(publishedAddressesWithHost=1),
+            "proxyConnectionsSucceeded": lambda s: s["stats"]["ntcp.connectSuccessful"].update(events=8),
+        }
+        for check, leak in leaks.items():
+            with self.subTest(check=check):
+                events = proxy_recording()
+                leak(events[3])
+                result = self.verdict(events)
+                self.assertFalse(result["passed"])
+                self.assertIn(check, result["failures"])
+
+    def test_inbound_connection_fails_the_run(self):
+        events = proxy_recording()
+        events[2]["ntcp"]["inbound"] = 1
+        self.assertIn("proxyEveryConnectionProxied", self.verdict(events)["failures"])
+
+    def test_late_firewalled_status_fails(self):
+        events = proxy_recording()
+        for sample in events[2:4]:
+            sample["status"] = "UNKNOWN"
+        self.assertIn("proxyFirewalledAtStartup", self.verdict(events)["failures"])
+
+    def test_missing_ntcp_summary_fails_closed(self):
+        events = proxy_recording()
+        del events[2]["ntcp"]
+        result = self.verdict(events)
+        self.assertFalse(result["passed"])
+
+    def test_other_modes_do_not_require_proxy_fields(self):
+        self.assertTrue(evaluate(recording(), process_exit_code=0, expected_hashes=HASHES)["passed"])
+
+
 if __name__ == "__main__":
     unittest.main()
