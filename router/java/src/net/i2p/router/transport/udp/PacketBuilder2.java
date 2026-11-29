@@ -287,7 +287,7 @@ class PacketBuilder2 {
         }
 
         encryptDataPacket(packet, peer.getSendCipher(), pktNum, peer.getSendHeaderEncryptKey1(), peer.getSendHeaderEncryptKey2());
-        setTo(packet, peer.getRemoteIPAddress(), peer.getRemotePort());
+        pkt.setSocketAddress(peer.getRemoteHostId().getSocketAddress());
         //if (_log.shouldDebug())
         //    _log.debug("Packet " + pktNum + " after encryption:\n" + HexDump.dump(data, 0, pkt.getLength()));
         
@@ -351,7 +351,7 @@ class PacketBuilder2 {
         SSU2Payload.writePayload(data, SHORT_HEADER_SIZE, blocks);
         pkt.setLength(off);
         encryptDataPacket(packet, peer.getSendCipher(), pktNum, peer.getSendHeaderEncryptKey1(), peer.getSendHeaderEncryptKey2());
-        setTo(packet, peer.getRemoteIPAddress(), peer.getRemotePort());
+        pkt.setSocketAddress(peer.getRemoteHostId().getSocketAddress());
         packet.setPriority(PRIORITY_LOW);
         try {
             peer.getAckedMessages().set(pktNum); // not ack-eliciting

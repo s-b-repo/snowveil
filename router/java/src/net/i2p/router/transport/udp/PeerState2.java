@@ -2,16 +2,14 @@ package net.i2p.router.transport.udp;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
-import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 import com.southernstorm.noise.protocol.CipherState;
 
@@ -77,27 +75,17 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
     private long _sessConfSentTime;
     private int _sessConfSentCount;
 
-    // Connection Migration, synch on _migrationLock
-    private enum MigrationState {
-        MIGRATION_STATE_NONE,
-        MIGRATION_STATE_PENDING,
-        // unused below here
-        MIGRATION_STATE_CANCELLED,
-        MIGRATION_STATE_FAILED,
-        MIGRATION_STATE_SUCCESS
-    }
+    // Migration fields are guarded by _migrationLock. A null candidate means idle.
     private final Object _migrationLock = new Object();
-    private MigrationState _migrationState = MigrationState.MIGRATION_STATE_NONE;
+    private RemoteHostId _pendingRemoteHostId;
+    private byte[] _pathChallengeData;
     private long _migrationStarted;
     private long _migrationNextSendTime;
-    private byte[] _pathChallengeData;
-    private long _pathChallengeSendCount;
-    private RemoteHostId _pendingRemoteHostId;
-    private RemoteHostId _previousRemoteHostId;
+    private long _migrationRetryDelay;
+    private int _pathChallengeSendCount;
+    private long _nextCandidateResponse = Long.MIN_VALUE;
     private static final int MAX_PATH_CHALLENGE_SENDS = 4;
-    private static final long MAX_PATH_CHALLENGE_TIME = 30*1000;
-    private static final long PATH_CHALLENGE_DELAY = 5*1000;
-
+    private static final long MAX_PATH_CHALLENGE_TIME = 30_000;
 
     // As SSU
     public static final int MIN_SSU_IPV4_MTU = 1292;
@@ -200,7 +188,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
         // 20 + 8 + 16 + 3 + 5 + 16 = 68 (IPv4)
         // 40 + 8 + 16 + 3 + 5 + 16 = 88 (IPv6)
         return _mtu -
-               (_remoteIP.length == 4 ? PacketBuilder2.MIN_DATA_PACKET_OVERHEAD : PacketBuilder2.MIN_IPV6_DATA_PACKET_OVERHEAD) -
+               (_remoteHostId.getIP().length == 4 ? PacketBuilder2.MIN_DATA_PACKET_OVERHEAD : PacketBuilder2.MIN_IPV6_DATA_PACKET_OVERHEAD) -
                (SSU2Payload.BLOCK_HEADER_SIZE + DATA_FOLLOWON_EXTRA_SIZE);
     }
 
@@ -216,7 +204,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
     int fragmentOverhead() {
         // 20 + 8 + 16 + 3 + 5 + 16 = 68 (IPv4)
         // 40 + 8 + 16 + 3 + 5 + 16 = 88 (IPv6)
-        return (_remoteIP.length == 4 ? PacketBuilder2.MIN_DATA_PACKET_OVERHEAD : PacketBuilder2.MIN_IPV6_DATA_PACKET_OVERHEAD) +
+        return (_remoteHostId.getIP().length == 4 ? PacketBuilder2.MIN_DATA_PACKET_OVERHEAD : PacketBuilder2.MIN_IPV6_DATA_PACKET_OVERHEAD) +
                SSU2Payload.BLOCK_HEADER_SIZE + DATA_FOLLOWON_EXTRA_SIZE;
     }
 
@@ -547,83 +535,8 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
             SSU2Payload.processPayload(_context, this, data, off + SHORT_HEADER_SIZE, payloadLen, false, from);
             packetReceived(payloadLen);
 
-            if (!_dead) {
-                // Connection Migration
-                // We process packets regardless of source.
-                // This is after all the header checks, decryption, and payload processing.
-                // Any failures will have thrown or returned before here.
-                // Path Response callback is before this and will reset the state if successful.
-
-                boolean limitSending = false;
-                synchronized(_migrationLock) {
-                    switch(_migrationState) {
-                        case MIGRATION_STATE_NONE:
-                            if (!from.equals(_remoteHostId)) {
-                                // QUIC: Must be highest set to protect against reordered packets
-                                if (from.getIP().length == _remoteHostId.getIP().length &&
-                                    n == _receivedMessages.getHighestSet() &&
-                                    TransportUtil.isValidPort(from.getPort()) &&
-                                    _transport.isValid(from.getIP())) {
-                                    // send challenge
-                                    if (_log.shouldWarn())
-                                        _log.warn("Start migration to " + from + " on " + this);
-                                    _migrationState = MigrationState.MIGRATION_STATE_PENDING;
-                                    _migrationStarted = _context.clock().now();
-                                    _migrationNextSendTime = _migrationStarted + PATH_CHALLENGE_DELAY;
-                                    _pathChallengeData = new byte[8];
-                                    _context.random().nextBytes(_pathChallengeData);
-                                    _pathChallengeSendCount = 1;
-                                    _pendingRemoteHostId = from;
-                                    sendPathChallenge(dpacket.getAddress(), from.getPort());
-                                    setLastSendTime(_migrationStarted);
-                                } else {
-                                    // don't attempt to switch
-                                    if (_log.shouldWarn())
-                                        _log.warn("Not migrating to " + from + " on " + this);
-                                }
-                                limitSending = true;
-                            }
-                            break;
-
-                        case MIGRATION_STATE_PENDING:
-                            if (from.equals(_remoteHostId)) {
-                                // cancel
-                                _migrationState = MigrationState.MIGRATION_STATE_NONE;
-                                if (_log.shouldWarn())
-                                    _log.warn("Cancel migration on " + this);
-                            } else {
-                                // still waiting
-                                long now = _context.clock().now();
-                                if (now > _migrationStarted + MAX_PATH_CHALLENGE_TIME ||
-                                    _pathChallengeSendCount > MAX_PATH_CHALLENGE_SENDS) {
-                                    // time exceeded
-                                    _migrationState = MigrationState.MIGRATION_STATE_NONE;
-                                    if (_log.shouldWarn())
-                                        _log.warn("Migration failed on " + this);
-                                } else if (from.equals(_pendingRemoteHostId)) {
-                                    if (_log.shouldWarn())
-                                        _log.warn("Migration pending, got another packet from " + from + " on " + this);
-                                    if (now > _migrationNextSendTime) {
-                                        // retransmit challenge
-                                        _migrationNextSendTime = now + (PATH_CHALLENGE_DELAY << _pathChallengeSendCount);
-                                        _pathChallengeSendCount++;
-                                        sendPathChallenge(dpacket.getAddress(), from.getPort());
-                                        setLastSendTime(now);
-                                    }
-                                    limitSending = true;
-                                } else {
-                                    // a third ip/port ???
-                                    if (_log.shouldWarn())
-                                        _log.warn("Migration pending, got packet from 3rd address " + from + " on " + this);
-                                    limitSending = true;
-                                }
-                            }
-                            break;
-                    }
-                }
-                if (limitSending)
-                    ECNReceived();
-            }   //// !_dead
+            if (!_dead && checkMigration(from, n))
+                ECNReceived();
 
             boolean ackImmediate = (header.data[SHORT_HEADER_FLAGS_OFFSET] & 0x01) != 0;
             if (ackImmediate) {
@@ -632,27 +545,72 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
 
         } catch (Exception e) {
             if (_log.shouldWarn())
-                _log.warn("Bad encrypted packet on: " + this + '\n' + HexDump.dump(data, off, len), e);
+                _log.warn("Invalid SSU2 data packet (" + len + " bytes, " + e.getClass().getSimpleName() + ")");
         }
     }
 
-    /**
-     *  Caller must synch on _migrationState
-     *  @since 0.9.56
-     */
-    private void sendPathChallenge(InetAddress toIP, int toPort) {
-        if (_log.shouldWarn())
-            _log.warn("Send path challenge to " + toIP + ' ' + toPort + " on " + this);
+    /** Called only after authentication, duplicate checking and payload parsing. */
+    private boolean checkMigration(RemoteHostId from, long packetNumber) {
+        synchronized (_migrationLock) {
+            if (from.equals(_remoteHostId)) {
+                if (_pendingRemoteHostId != null)
+                    clearMigration();
+                return false;
+            }
+            long now = pathValidationTime();
+            if (_pendingRemoteHostId != null && now - _migrationStarted >= MAX_PATH_CHALLENGE_TIME)
+                clearMigration();
+
+            if (_pendingRemoteHostId == null) {
+                if (packetNumber != _receivedMessages.getHighestSet() || !isValidPath(from))
+                    return true;
+                _pendingRemoteHostId = from;
+                _migrationStarted = now;
+                _migrationRetryDelay = Math.max(1000, Math.min(5000, getRTO()));
+                _pathChallengeData = new byte[8];
+                _context.random().nextBytes(_pathChallengeData);
+                _pathChallengeSendCount = 0;
+            } else {
+                if (!from.equals(_pendingRemoteHostId) || now < _migrationNextSendTime ||
+                    _pathChallengeSendCount >= MAX_PATH_CHALLENGE_SENDS)
+                    return true;
+                _migrationRetryDelay *= 2;
+            }
+            _migrationNextSendTime = now + _migrationRetryDelay;
+            _pathChallengeSendCount++;
+            sendPathChallenge(from);
+            setLastSendTime(_context.clock().now());
+            return true;
+        }
+    }
+
+    /** Monotonic milliseconds, independent of router clock corrections. */
+    long pathValidationTime() {
+        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
+    }
+
+    private boolean isValidPath(RemoteHostId from) {
+        byte[] ip = from.getIP();
+        return ip != null && ip.length == _remoteHostId.getIP().length &&
+               TransportUtil.isValidPort(from.getPort()) && _transport.isValid(ip) &&
+               !_context.blocklist().isBlocklisted(ip) && !_transport.isInDropList(from);
+    }
+
+    /** Caller holds _migrationLock. */
+    private void clearMigration() {
+        _pendingRemoteHostId = null;
+        _pathChallengeData = null;
+    }
+
+    /** Caller holds _migrationLock. */
+    private void sendPathChallenge(RemoteHostId to) {
         List<SSU2Payload.Block> blocks = new ArrayList<SSU2Payload.Block>(3);
         blocks.add(new SSU2Payload.DateTimeBlock(_context));
-        blocks.add(new SSU2Payload.AddressBlock(toIP.getAddress(), toPort));
+        blocks.add(new SSU2Payload.AddressBlock(to.getIP(), to.getPort()));
         blocks.add(new SSU2Payload.PathChallengeBlock(_pathChallengeData));
         try {
             UDPPacket packet = _transport.getBuilder2().buildPacket(Collections.<Fragment>emptyList(), blocks, this);
-            // fix up IP/port
-            DatagramPacket pkt = packet.getPacket();
-            pkt.setAddress(toIP);
-            pkt.setPort(toPort);
+            packet.getPacket().setSocketAddress(to.getSocketAddress());
             _transport.send(packet);
         } catch (IOException ioe) {}
     }
@@ -909,14 +867,23 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
     }
 
     public void gotPathChallenge(RemoteHostId from, byte[] data) {
-        if (_log.shouldInfo())
-            _log.info("Got PATH CHALLENGE block, length: " + data.length + " on " + this);
+        if (from == null || _dead)
+            return;
+        if (!from.equals(_remoteHostId)) {
+            synchronized (_migrationLock) {
+                long now = pathValidationTime();
+                if (now < _nextCandidateResponse || !isValidPath(from))
+                    return;
+                // Bound replies to unvalidated endpoints across the whole session.
+                _nextCandidateResponse = now + 1000;
+            }
+        }
         SSU2Payload.Block block = new SSU2Payload.PathResponseBlock(data);
         try {
             UDPPacket pkt = _transport.getBuilder2().buildPacket(Collections.<Fragment>emptyList(),
                                                                  Collections.singletonList(block),
                                                                  this);
-            // TODO send to from address?
+            pkt.getPacket().setSocketAddress(from.getSocketAddress());
             _transport.send(pkt);
             long now = _context.clock().now();
             setLastSendTime(now);
@@ -925,48 +892,40 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
     }
 
     public void gotPathResponse(RemoteHostId from, byte[] data) {
-        if (_log.shouldInfo())
-            _log.info("Got PATH RESPONSE block, length: " + data.length + " on " + this);
-        synchronized(_migrationLock) {
-            switch(_migrationState) {
-                case MIGRATION_STATE_PENDING:
-                    if (from.equals(_pendingRemoteHostId) && DataHelper.eq(data, _pathChallengeData)) {
-                        // success
-                        _migrationState = MigrationState.MIGRATION_STATE_NONE;
-                        _pathChallengeData = null;
-                        if (_log.shouldWarn())
-                            _log.warn("Migration successful, changed address from " + _remoteHostId + " to " + from + " for " + this);
-                        _transport.changePeerAddress(this, from);
-                        _mtu = MIN_MTU;
-                        if (_shouldSendToken) {
-                            EstablishmentManager.Token token = _transport.getEstablisher().getInboundToken(from);
-                            if (token != null) {
-                                SSU2Payload.Block block = new SSU2Payload.NewTokenBlock(token);
-                                try {
-                                    UDPPacket pkt = _transport.getBuilder2().buildPacket(Collections.<Fragment>emptyList(),
-                                                                                         Collections.singletonList(block),
-                                                                                         this);
-                                    _transport.send(pkt);
-                                    long now = _context.clock().now();
-                                    setLastSendTime(now);
-                                    setLastReceiveTime(now);
-                                } catch (IOException ioe) {}
-                            } else {
-                                messagePartiallyReceived();
-                            }
-                        } else {
-                            messagePartiallyReceived();
-                        }
-                    } else {
-                        // caller will handle
-                        // ACK-eliciting
-                        messagePartiallyReceived();
-                    }
-                    break;
-
-                default:
+        synchronized (_migrationLock) {
+            if (_pendingRemoteHostId != null &&
+                pathValidationTime() - _migrationStarted >= MAX_PATH_CHALLENGE_TIME)
+                clearMigration();
+            if (_dead || _pendingRemoteHostId == null || !_pendingRemoteHostId.equals(from) ||
+                data.length != _pathChallengeData.length ||
+                !DataHelper.eqCT(data, 0, _pathChallengeData, 0, data.length)) {
+                messagePartiallyReceived();
+                return;
+            }
+            clearMigration();
+            if (!isValidPath(from) || !_transport.changePeerAddress(this, from)) {
+                messagePartiallyReceived();
+                return;
+            }
+            _mtu = MIN_MTU;
+            if (_shouldSendToken) {
+                EstablishmentManager.Token token = _transport.getEstablisher().getInboundToken(from);
+                if (token != null) {
+                    SSU2Payload.Block block = new SSU2Payload.NewTokenBlock(token);
+                    try {
+                        UDPPacket pkt = _transport.getBuilder2().buildPacket(Collections.<Fragment>emptyList(),
+                                                                             Collections.singletonList(block),
+                                                                             this);
+                        _transport.send(pkt);
+                        long now = _context.clock().now();
+                        setLastSendTime(now);
+                        setLastReceiveTime(now);
+                    } catch (IOException ioe) {}
+                } else {
                     messagePartiallyReceived();
-                    break;
+                }
+            } else {
+                messagePartiallyReceived();
             }
         }
     }
@@ -980,9 +939,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
      *  @since 0.9.56
      */
     void changeAddress(RemoteHostId id) {
-        _previousRemoteHostId = _remoteHostId;
         _remoteHostId = id;
-        _remotePort = id.getPort();
     }
 
     /**
@@ -1106,7 +1063,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
         if (_sessConfForReTX == null)
             return null;
         UDPPacket[] rv = new UDPPacket[_sessConfForReTX.length];
-        InetAddress addr = getRemoteIPAddress();
+        InetSocketAddress destination = _remoteHostId.getSocketAddress();
         for (int i = 0; i < rv.length; i++) {
             UDPPacket packet = UDPPacket.acquire(_context, false);
             rv[i] = packet;
@@ -1115,8 +1072,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
             int off = pkt.getOffset();
             System.arraycopy(_sessConfForReTX[i], 0, data, off, _sessConfForReTX[i].length);
             pkt.setLength(_sessConfForReTX[i].length);
-            pkt.setAddress(addr);
-            pkt.setPort(_remotePort);
+            pkt.setSocketAddress(destination);
             packet.setMessageType(PacketBuilder2.TYPE_CONF);
             packet.setPriority(PacketBuilder2.PRIORITY_HIGH);
         }

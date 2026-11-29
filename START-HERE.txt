@@ -1,32 +1,42 @@
-s-b-repo I2P - all current fixes
-I2P 2.14.1-1, consolidated on 29 November 2026
+s-b-repo I2P 2.14.1-1
+Cumulative local release, 29 November 2026
 
-This folder contains one combined source version from your i2p.i2p fork.
-All 137 current branch heads are accounted for in its local Git history.
-The 20 old Alpine image update branches are superseded by the current Debian
-Docker build. The old security audit and incomplete Blinding draft are kept
-under docs/consolidation/historical. See branches.json for every branch.
+Use dist/nat-recovery-20261129/ for this release. It contains the consolidated
+fork and the newer SSU2 NAT address-change and privacy fixes.
 
-Downloads in dist/:
-  i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar - compiled Linux x86_64 installer
-  i2p_2.14.1-1_s-b-repo-all-fixes_source.zip - the combined source snapshot
-  SHA256SUMS - archive and installer checksums
+  i2pinstall-linux-x86_64.jar   Fresh Linux x86_64 installation
+  i2pupdate.zip                 Full manual update for an existing installation
+  i2p-source.zip                Complete source, tests and branch inventory
+  SHA256SUMS                    SHA-256 checksums for the files in this release
+  verification.json             Packaging, branch and verification results
 
-The Linux x86_64 native libraries include the JNI fixes and require
-libgmp.so.10 (the libgmp10 package on Debian/Kali). Other architectures
-retain upstream native binaries; their modified C sources are included.
+For a fresh Linux installation, run Java 17 or newer.
 
-To install with Java 17 or newer:
-  java -jar dist/i2pinstall_2.14.1-1_s-b-repo-all-fixes_linux.jar -console
+  java -jar dist/nat-recovery-20261129/i2pinstall-linux-x86_64.jar -console
 
-To build the source with a JDK 17 and Ant installation:
-  ant preppkg-linux-only
+For an existing writable installation, copy i2pupdate.zip to the I2P install
+directory and restart I2P. If running without the service wrapper, start I2P
+again after it reports that the update was installed. The revised default site
+pages are available under eepsite-jetty9/docroot for comparison with your site.
 
-The package includes the router, console, I2PTunnel, I2PSnark and SusiMail.
-Opt-in features retain their branch defaults, including per-site destination
-isolation, HTTP/3, peer torrent sharing and mail TOTP.
+The update covers the router, console, I2PTunnel, I2PSnark, SusiDNS, SusiMail,
+web server and native library bundle. The rebuilt Linux x86_64 native
+libraries use libgmp.so.10 (libgmp10 on Debian/Kali). Other architectures
+use their bundled upstream binaries. The source includes the native fixes.
+Opt-in features include per-site destination isolation, HTTP/3, peer torrent
+sharing and mail TOTP.
 
-Validation: 734 JUnit tests, 25 standalone networking suites, 251 web-stack
-checks, all torrent suites, installed SusiMail workflow and native checks pass.
-Evidence and the branch inventory are under docs/consolidation/.
-These checks are offline and do not measure live I2P performance.
+Build the full update with JDK 17 and Ant.
+
+  ant updaterWithJettyAndJbigi
+
+The inventory in docs/consolidation/branches.json accounts for 160 remote
+branch heads. It records 135 included fixes, two branches whose commits are
+retained in history, the source baseline, two historical archives and 20 Alpine
+image updates superseded by the Debian Docker build.
+
+The consolidated baseline verification is in docs/consolidation/verification.
+The cumulative release manifest records the additional SSU2 tests, a
+mixed-version packet check and the offline upgrade check. These results cover
+the tested configurations. Public-network performance and behavior under
+censorship remain unmeasured.

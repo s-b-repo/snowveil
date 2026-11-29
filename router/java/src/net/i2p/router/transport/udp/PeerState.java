@@ -2,7 +2,6 @@ package net.i2p.router.transport.udp;
 
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -96,13 +95,7 @@ public class PeerState {
      *
      */
     private volatile int _slowStartThreshold;
-    /** what IP is the peer sending and receiving packets on? */
-    protected final byte[] _remoteIP;
-    /** cached IP address */
-    protected volatile InetAddress _remoteIPAddress;
-    /** what port is the peer sending and receiving packets on? */
-    protected volatile int _remotePort;
-    /** cached RemoteHostId, used to find the peerState by remote info */
+    /** Validated endpoint shared by packet dispatch and the send path. */
     protected volatile RemoteHostId _remoteHostId;
 
     /** if we need to contact them, do we need to talk to an introducer? */
@@ -304,11 +297,10 @@ public class PeerState {
         _lastReceiveTime = now;
         _slowStartThreshold = MAX_SEND_WINDOW_BYTES/2;
         _receivePeriodBegin = now;
-        _remoteIP = addr.getAddress().getAddress();
-        _remotePort = addr.getPort();
+        _remoteHostId = new RemoteHostId(addr.getAddress().getAddress(), addr.getPort());
         _mtu = PeerState2.MIN_MTU;
         _mtuReceive = PeerState2.MIN_MTU;
-        if (_remoteIP.length == 4) {
+        if (_remoteHostId.getIP().length == 4) {
             _largeMTU = transport.getSSU2MTU(false);
         } else {
             _largeMTU = transport.getSSU2MTU(true);
@@ -330,7 +322,6 @@ public class PeerState {
         _outboundQueue = new PriBlockingQueue<OutboundMessageState>(ctx, "UDP-PeerState", 32);
         _remotePeer = remotePeer;
         _isInbound = isInbound;
-        _remoteHostId = new RemoteHostId(_remoteIP, _remotePort);
         _bwEstimator = new SimpleBandwidthEstimator(ctx, this);
     }
     
@@ -344,10 +335,8 @@ public class PeerState {
      *  @since 0.9.3
      */
     void changePort(int newPort) {
-        if (newPort != _remotePort) {
-            _remoteHostId = new RemoteHostId(_remoteIP, newPort);
-            _remotePort = newPort;
-        }
+        if (newPort != getRemotePort())
+            _remoteHostId = new RemoteHostId(getRemoteIP(), newPort);
     }
 
     /**
@@ -404,25 +393,12 @@ public class PeerState {
     }
 
     /** what IP is the peer sending and receiving packets on? */
-    public byte[] getRemoteIP() { return _remoteIP; }
+    public byte[] getRemoteIP() { return _remoteHostId.getIP(); }
 
-    /**
-     *  @return may be null if IP is invalid
-     */
-    public InetAddress getRemoteIPAddress() {
-        if (_remoteIPAddress == null) {
-            try {
-                _remoteIPAddress = InetAddress.getByAddress(_remoteIP);
-            } catch (UnknownHostException uhe) {
-                if (_log.shouldLog(Log.ERROR))
-                    _log.error("Invalid IP? ", uhe);
-            }
-        }
-        return _remoteIPAddress;
-    }
+    public InetAddress getRemoteIPAddress() { return _remoteHostId.getSocketAddress().getAddress(); }
 
     /** what port is the peer sending and receiving packets on? */
-    public int getRemotePort() { return _remotePort; }
+    public int getRemotePort() { return _remoteHostId.getPort(); }
 
     /**
      * if we are serving as an introducer to them, this is the the tag that
@@ -632,7 +608,7 @@ public class PeerState {
 
     /** @since IPv6 */
     public boolean isIPv6() {
-        return _remoteIP.length == 16;
+        return _remoteHostId.getIP().length == 16;
     }
 
     /** the last time we used them as an introducer, or 0 */
@@ -964,7 +940,7 @@ public class PeerState {
     synchronized void packetReceived(int size) {
         _packetsReceived++;
         // SSU2 overhead header + MAC == SSU overhead IV + MAC
-        if (_remoteIP.length == 4) {
+        if (_remoteHostId.getIP().length == 4) {
             size += OVERHEAD_SIZE;
         } else {
             size += IPV6_OVERHEAD_SIZE;
@@ -1393,7 +1369,7 @@ public class PeerState {
         // 46 + 20 + 8 + 13 = 74 + 13 = 87 (IPv4)
         // 46 + 40 + 8 + 13 = 94 + 13 = 107 (IPv6)
         return _mtu -
-               (_remoteIP.length == 4 ? PacketBuilder.MIN_DATA_PACKET_OVERHEAD : PacketBuilder.MIN_IPV6_DATA_PACKET_OVERHEAD) -
+               (_remoteHostId.getIP().length == 4 ? PacketBuilder.MIN_DATA_PACKET_OVERHEAD : PacketBuilder.MIN_IPV6_DATA_PACKET_OVERHEAD) -
                MIN_ACK_SIZE;
     }
 
@@ -1405,7 +1381,7 @@ public class PeerState {
     int fragmentOverhead() {
         // 46 + 20 + 8 + 13 = 74 + 13 = 87 (IPv4)
         // 46 + 40 + 8 + 13 = 94 + 13 = 107 (IPv6)
-        return (_remoteIP.length == 4 ? PacketBuilder.MIN_DATA_PACKET_OVERHEAD : PacketBuilder.MIN_IPV6_DATA_PACKET_OVERHEAD) +
+        return (_remoteHostId.getIP().length == 4 ? PacketBuilder.MIN_DATA_PACKET_OVERHEAD : PacketBuilder.MIN_IPV6_DATA_PACKET_OVERHEAD) +
                MIN_ACK_SIZE;
     }
 

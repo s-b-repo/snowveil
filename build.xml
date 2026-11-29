@@ -1582,19 +1582,25 @@
         <copy todir="pkg-temp/eepsite-jetty9.3" >
             <fileset dir="installer/resources/eepsite-jetty9.3" />
         </copy>
-        <copy file="apps/routerconsole/jsp/themes/console/images/favicon.ico" tofile="pkg-temp/eepsite/docroot/favicon.ico" />
     </target>
 
-    <target name="copyflags" depends="copyflags-unlesspkg" >
-        <copy todir="pkg-temp/eepsite/docroot/help/lib/" >
-            <fileset dir="apps/routerconsole/resources/docs/icons/flags16x11" includes="lang_ar.png" />
-        </copy>
+    <macrodef name="copyEepsiteAssets">
+        <attribute name="docroot" />
+        <sequential>
+            <copy file="apps/routerconsole/jsp/themes/console/images/favicon.ico" tofile="@{docroot}/favicon.ico" />
+            <copy todir="@{docroot}/help/lib/" xmlns:unless="ant:unless">
+                <fileset dir="apps/routerconsole/resources/docs/icons/flags16x11" includes="lang_ar.png" />
+                <fileset dir="installer/resources/icons/flags/" unless:true="${with-famfamfam-flag-png}"
+                         includes="az.png br.png cn.png cs.png de.png es.png fr.png gr.png hu.png id.png ir.png it.png jp.png nl.png pl.png pt.png ro.png ru.png se.png tr.png tw.png ua.png us.png" />
+            </copy>
+        </sequential>
+    </macrodef>
+
+    <target name="copyflags" depends="copyflags-unlesspkg">
+        <copyEepsiteAssets docroot="pkg-temp/eepsite/docroot" />
     </target>
 
     <target name="copyflags-unlesspkg" unless="${with-famfamfam-flag-png}" >
-        <copy todir="pkg-temp/eepsite/docroot/help/lib/" >
-            <fileset dir="installer/resources/icons/flags/" includes="az.png br.png cn.png cs.png de.png es.png fr.png gr.png hu.png id.png ir.png it.png jp.png nl.png pl.png pt.png ro.png ru.png se.png tr.png tw.png ua.png us.png" />
-        </copy>
         <copy todir="pkg-temp/docs/icons/flags" >
           <!-- base flags/ dir only. flags16x11/ dir now in the war -->
           <fileset dir="installer/resources/icons/flags" />
@@ -1996,8 +2002,9 @@
               can't overwrite an existing eepsite dir in a non-split configuration.
           -->
         <copy todir="pkg-temp/eepsite-jetty9" >
-            <fileset dir="installer/resources/eepsite" includes="*.xml contexts/* etc/*" />
+            <fileset dir="installer/resources/eepsite" includes="*.xml contexts/* etc/* docroot/**" excludes="**/.placeholder" />
         </copy>
+        <copyEepsiteAssets docroot="pkg-temp/eepsite-jetty9/docroot" />
         <copy todir="pkg-temp/eepsite-jetty9.3" >
             <fileset dir="installer/resources/eepsite-jetty9.3" />
         </copy>

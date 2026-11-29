@@ -111,6 +111,25 @@ public class UDPTransportPeerStateTest {
         }
     }
 
+    @Test
+    public void migrationCannotReplaceAnotherSessionOrReviveARetiredPeer() {
+        PeerState2 first = peer(2, 1, 10000, 21000);
+        PeerState2 second = peer(4, 2, 10001, 21001);
+        PeerState2 retired = peer(2, 1, 10000, 20999);
+        transport.addRemotePeerState(first);
+        transport.addRemotePeerState(second);
+        assertFalse(transport.changePeerAddress(first, second.getRemoteHostId()));
+        RemoteHostId newAddress = new RemoteHostId(new byte[] { 5, 6, 7, 8 }, 12345);
+        assertFalse(transport.changePeerAddress(retired, newAddress));
+        assertSame(first, transport.getPeerState(first.getRemoteHostId()));
+        assertSame(second, transport.getPeerState(second.getRemoteHostId()));
+        assertTrue(transport.changePeerAddress(first, newAddress));
+        assertNull(transport.getPeerState(first.getRemoteHostId())); // mock still returns its original endpoint
+        assertSame(first, transport.getPeerState(newAddress));
+        assertSame(first, transport.getPeerState(first.getRcvConnID()));
+        verify(first).changeAddress(newAddress);
+    }
+
     private static PeerState2 peer(int version, int identity, int port, long connectionID) {
         PeerState2 peer = mock(PeerState2.class);
         when(peer.getVersion()).thenReturn(version);

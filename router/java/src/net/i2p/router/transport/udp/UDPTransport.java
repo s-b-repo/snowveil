@@ -19,6 +19,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import net.i2p.CoreVersion;
@@ -129,12 +130,9 @@ public class UDPTransport extends TransportImpl {
     
     private volatile long _expireTimeout;
 
-    /** last report from a peer of our IP */
-    private Hash _lastFromv4, _lastFromv6;
-    private byte[] _lastFromIPv4, _lastFromIPv6;
-    private byte[] _lastOurIPv4, _lastOurIPv6;
-    private int _lastOurPortv4, _lastOurPortv6;
-    private boolean _haveUPnP;
+    private final AddressReports _ipv4Reports = new AddressReports();
+    private final AddressReports _ipv6Reports = new AddressReports();
+    private volatile boolean _haveUPnP;
     /** since we don't publish our IP/port if introduced anymore, we need
         to store it somewhere. */
     private RouterAddress _currentOurV4Address;
@@ -548,6 +546,8 @@ public class UDPTransport extends TransportImpl {
         //if (_flooder != null)
         //    _flooder.shutdown();
         _introManager.reset();
+        _ipv4Reports.clear();
+        _ipv6Reports.clear();
         UDPPacket.clearCache();
         
         if (_log.shouldLog(Log.WARN)) _log.warn("Starting SSU transport listening");
@@ -885,6 +885,8 @@ public class UDPTransport extends TransportImpl {
         }
         _dropList.clear();
         _introManager.reset();
+        _ipv4Reports.clear();
+        _ipv6Reports.clear();
         UDPPacket.clearCache();
         UDPAddress.clearCache();
         _lastInboundIPv6 = 0;
@@ -1073,7 +1075,7 @@ public class UDPTransport extends TransportImpl {
     boolean isTooClose(byte[] ip) {
         if (allowLocal())
             return false;
-        byte[] myip = ip.length == 16 ? _lastOurIPv6 : _lastOurIPv4;
+        byte[] myip = (ip.length == 16 ? _ipv6Reports : _ipv4Reports).reportedIP;
         if (myip == null)
             return false;
         if (ip.length == 4) {
@@ -1346,19 +1348,42 @@ public class UDPTransport extends TransportImpl {
         }
     }
 
+    /** One observation per family. Keep just the reporter prefix needed for diversity. */
+    static final class AddressReports {
+        private static final long MAX_AGE = 10 * 60_000L;
+        private Hash reporter;
+        private long prefix, observedAt;
+        private volatile byte[] reportedIP;
+        private int reportedPort;
+
+        /** Returns -1 while waiting, 0 to keep our port, or the confirmed external port. */
+        synchronized int confirmedPort(Hash from, byte[] peerIP, byte[] ourIP, int port, boolean haveUPnP, long now) {
+            if (from == null || peerIP == null || peerIP.length != ourIP.length)
+                return -1;
+            if (haveUPnP || ourIP.length == 16)
+                port = 0;
+            long network = DataHelper.fromLong(peerIP, 0, peerIP.length == 4 ? 2 : 4);
+            boolean sameIP = Arrays.equals(ourIP, reportedIP);
+            boolean confirmed = reporter != null && !from.equals(reporter) && network != prefix &&
+                                now - observedAt < MAX_AGE && sameIP && reportedPort == port;
+            reporter = from;
+            prefix = network;
+            if (!sameIP)
+                reportedIP = ourIP.clone();
+            reportedPort = port;
+            observedAt = now;
+            return confirmed ? port : -1;
+        }
+
+        synchronized void clear() {
+            reporter = null;
+            reportedIP = null;
+        }
+    }
+
     /**
-     * Someone we tried to contact gave us what they think our IP address is.
-     * Right now, we just blindly trust them, changing our IP and port on a
-     * whim.  this is not good ;)
-     *
-     * Slight enhancement - require two different peers in a row to agree
-     *
-     * Todo:
-     *   - Much better tracking of troublemakers
-     *   - Disable if we have good local address or UPnP
-     *   - This gets harder if and when we publish multiple addresses, or IPv6
-     * 
-     * @param from Hash of inbound destination
+     * Act on matching observations from distinct peers on different network prefixes.
+     * @param from identity of the reporting peer
      * @param ourIP publicly routable IPv4 or IPv6 only, non-null
      * @param ourPort &gt;= 1024
      */
@@ -1372,11 +1397,6 @@ public class UDPTransport extends TransportImpl {
             inboundRecent = _lastInboundReceivedOn + ALLOW_IP_CHANGE_INTERVAL > _context.clock().now();
         else
             inboundRecent = _lastInboundIPv6 + ALLOW_IP_CHANGE_INTERVAL > _context.clock().now();
-        if (_log.shouldLog(Log.INFO))
-            _log.info("External address received: " + Addresses.toString(ourIP, ourPort) + " from " 
-                      + from + ", isValid? " + isValid + ", explicitSpecified? " + explicitSpecified 
-                      + ", receivedInboundRecent? " + inboundRecent + " status " + _reachabilityStatus);
-        
         if (explicitSpecified) 
             return;
         String sources = _context.getProperty(PROP_SOURCES, DEFAULT_SOURCES);
@@ -1389,13 +1409,10 @@ public class UDPTransport extends TransportImpl {
             // if the port is the only issue, don't call markUnreachable()
             if (ourPort < 1024 || ourPort > 65535 || !isValid(ourIP)) {
                 if (_log.shouldWarn())
-                    _log.warn("The router " + from + " told us we have an invalid IP:port " 
-                               + Addresses.toString(ourIP, ourPort));
+                    _log.warn("Peer reported an invalid external UDP endpoint");
                 markUnreachable(from);
             } else {
-                _log.logAlways(Log.WARN, "The router " + from + " told us we have an invalid port " 
-                                         + ourPort
-                                         + ", check NAT/firewall configuration, the IANA recommended dynamic outside port range is 49152-65535");
+                _log.logAlways(Log.WARN, "Peer reported an unusable external UDP port. Check the NAT or firewall port mapping.");
             }
             //_context.banlist().banlistRouter(from, "They said we had an invalid IP", STYLE);
             return;
@@ -1412,56 +1429,12 @@ public class UDPTransport extends TransportImpl {
             return;
         }
 
-            // Still could be the same IP/port, we don't check until changeAddress() below.
-            boolean changeIt = false;
-            Hash lastFrom = null;
-            synchronized(this) {
-                if (!isIPv6) {
-                    if (from.equals(_lastFromv4))
-                        return;
-                    if (!eq(_lastOurIPv4, _lastOurPortv4, ourIP, ourPort)) {
-                        if (_log.shouldLog(Log.INFO))
-                            _log.info("The router " + from + " at IP " + Addresses.toString(hisIP) + " told us we have a new IP/port - " 
-                                      + Addresses.toString(ourIP, ourPort) + ".  Wait until somebody else tells us the same thing.");
-                    } else {
-                        // enforce different /16
-                        if (!DataHelper.eq(_lastFromIPv4, 0, hisIP, 0, 2)) {
-                            changeIt = true;
-                            lastFrom = _lastFromv4;
-                        }
-                    }
-                    _lastFromv4 = from;
-                    _lastFromIPv4 = hisIP;
-                    _lastOurIPv4 = ourIP;
-                    _lastOurPortv4 = ourPort;
-                } else {
-                    if (from.equals(_lastFromv6))
-                        return;
-                    if (!eq(_lastOurIPv6, _lastOurPortv6, ourIP, ourPort)) {
-                        if (_log.shouldLog(Log.INFO))
-                            _log.info("The router " + from + " at IP " + Addresses.toString(hisIP) + " told us we have a new IP/port - " 
-                                      + Addresses.toString(ourIP, ourPort) + ".  Wait until somebody else tells us the same thing.");
-                    } else {
-                        // enforce different /32
-                        if (!DataHelper.eq(_lastFromIPv6, 0, hisIP, 0, 4)) {
-                            changeIt = true;
-                            lastFrom = _lastFromv6;
-                        }
-                    }
-                    _lastFromv6 = from;
-                    _lastFromIPv6 = hisIP;
-                    _lastOurIPv6 = ourIP;
-                    _lastOurPortv6 = ourPort;
-                }
-            }
-            if (changeIt) {
-                if (_log.shouldInfo())
-                    _log.info(from + " at IP " + Addresses.toString(hisIP) + " and " + lastFrom + " agree our address is " + Addresses.toString(ourIP, ourPort));
-                // Never change port for IPv6 or if we have UPnP
-                if (_haveUPnP || isIPv6)
-                    ourPort = 0;
-                changeAddress(ourIP, ourPort);
-            }
+        // UPnP and IPv6 keep their configured port. Compare only the address in that case.
+        AddressReports reports = isIPv6 ? _ipv6Reports : _ipv4Reports;
+        int port = reports.confirmedPort(from, hisIP, ourIP, ourPort, _haveUPnP,
+                                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
+        if (port >= 0)
+            changeAddress(ourIP, port);
     }
     
     /**
@@ -1825,18 +1798,21 @@ public class UDPTransport extends TransportImpl {
      *  Remove and add to peersByRemoteHost map
      *  @since 0.9.56
      */
-    void changePeerAddress(PeerState2 peer, RemoteHostId newAddress) {
-        RemoteHostId oldAddress;
+    boolean changePeerAddress(PeerState2 peer, RemoteHostId newAddress) {
         synchronized (_addDropLock) {
-            oldAddress = peer.getRemoteHostId();
-            if (!oldAddress.equals(newAddress)) {
-                _peersByRemoteHost.remove(oldAddress);
-                peer.changeAddress(newAddress);
-                _peersByRemoteHost.put(newAddress, peer);
-            }
+            RemoteHostId oldAddress = peer.getRemoteHostId();
+            if (_peersByRemoteHost.get(oldAddress) != peer ||
+                _peersByConnID.get(peer.getRcvConnID()) != peer)
+                return false;
+            if (oldAddress.equals(newAddress))
+                return true;
+            if (_peersByRemoteHost.containsKey(newAddress))
+                return false;
+            _peersByRemoteHost.remove(oldAddress);
+            peer.changeAddress(newAddress);
+            _peersByRemoteHost.put(newAddress, peer);
+            return true;
         }
-        if (_log.shouldInfo() && !oldAddress.equals(newAddress))
-            _log.info("Changed address from " + oldAddress + " to " + newAddress + " for " + peer);
     }
 
     /**

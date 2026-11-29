@@ -1,5 +1,9 @@
 package net.i2p.router.transport.udp;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.UnknownHostException;
+
 import net.i2p.data.DataHelper;
 import net.i2p.data.Hash;
 import net.i2p.util.Addresses;
@@ -15,6 +19,7 @@ final class RemoteHostId {
     private final int _port;
     private final Hash _peerHash;
     private final int _hashCode;
+    private volatile InetSocketAddress _socketAddress;
     
     /** direct */
     public RemoteHostId(byte ip[], int port) {
@@ -38,6 +43,22 @@ final class RemoteHostId {
 
     /** @return 0 if indirect */
     public int getPort() { return _port; }
+
+    /** Numeric destination for an established transport endpoint. */
+    InetSocketAddress getSocketAddress() {
+        InetSocketAddress address = _socketAddress;
+        if (address == null) {
+            if (_ip == null)
+                throw new IllegalStateException("Indirect peer has no socket address");
+            try {
+                address = new InetSocketAddress(InetAddress.getByAddress(_ip), _port);
+            } catch (UnknownHostException invalid) {
+                throw new IllegalArgumentException("Invalid address length", invalid);
+            }
+            _socketAddress = address;
+        }
+        return address;
+    }
 
     /** @return null if direct */
     public Hash getPeerHash() { return _peerHash; }

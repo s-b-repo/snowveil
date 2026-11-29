@@ -230,13 +230,13 @@ class PacketHandler {
      *  Session Confirmed that was lost, or in-order but before the Session Confirmed was processed,
      *  will handed to the state to be queued for deferred handling.
      *
-     *  Min packet data size: 56 (token request) if state is null; 40 (data) if state is non-null
+     *  Minimum size is 40 bytes for established traffic, including after a rebind.
      *
      *  @param state must be version 2, but will be null for session request unless retransmitted
      *  @return true if the header was validated as a SSU2 packet, cannot fallback to SSU 1
      *  @since 0.9.54
      */
-    private boolean receiveSSU2Packet(RemoteHostId from, UDPPacket packet, InboundEstablishState2 state) {
+    boolean receiveSSU2Packet(RemoteHostId from, UDPPacket packet, InboundEstablishState2 state) {
         // decrypt header
         byte[] k1 = _transport.getSSU2StaticIntroKey();
         byte[] k2;
@@ -251,8 +251,6 @@ class PacketHandler {
                 header.getVersion() < MIN_VERSION ||
                 header.getVersion() > MAX_VERSION ||
                 header.getNetID() != _networkID) {
-                if (header != null && _log.shouldInfo())
-                    _log.info("Does not decrypt as Session Request, attempt to decrypt as TokenRequest/PeerTest/HolePunch: " + header + " from " + from);
                 // The first 32 bytes were fine, but it corrupted the next 32 bytes
                 // TODO make this more efficient, just take the first 32 bytes
                 header = SSU2Header.trialDecryptLongHeader(packet, k1, k2);
@@ -260,20 +258,13 @@ class PacketHandler {
                     header.getVersion() < MIN_VERSION ||
                     header.getVersion() > MAX_VERSION ||
                     header.getNetID() != _networkID) {
-                    // typical case, SSU 1 that didn't validate, will be logged at WARN level above
-                    // in group 4 receive packet
-                    //if (_log.shouldDebug())
-                    //    _log.debug("Does not decrypt as Session Request, Token Request, or Peer Test: " + header);
-                    if (header != null) {
-                        // conn ID decryption is the same for short and long header, with k1
-                        // presumably a data packet, either ip/port changed, or a race during establishment?
-                        // lookup peer state by conn ID, pass over for decryption with the proper k2
-                        long id = header.getDestConnID();
+                    // An established peer may send a short data packet from a new mapping.
+                    // Only trial-decrypt the ID separately if a long header could not fit.
+                    if (packet.getPacket().getLength() >= SSU2Util.MIN_DATA_LEN) {
+                        long id = header != null ? header.getDestConnID() :
+                                  SSU2Header.decryptDestConnID(packet.getPacket(), k1);
                         PeerState2 ps2 = _transport.getPeerState(id);
                         if (ps2 != null) {
-                            if (_log.shouldWarn())
-                                _log.warn("Migrated " + packet.getPacket().getLength() + " byte packet from " + from +
-                                          " for " + ps2);
                             ps2.receivePacket(from, packet);
                             return true;
                         }
