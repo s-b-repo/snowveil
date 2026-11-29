@@ -5,7 +5,7 @@
                   xsi:schemaLocation="http://izpack.org/schema/shortcuts http://izpack.org/schema/5.0/izpack-shortcuts-5.0.xsd">
  <skipIfNotSupported/>
  <programGroup defaultName="I2P" location="startMenu" />
- <shortcut name="Open I2P Profile Folder (service)"
+ <shortcut name="Open Snowveil Profile Folder (service)"
           target="explorer"
           commandLine="&quot;%programdata%\i2p&quot;"
           iconFile="%systemroot%\system32\shell32.dll"
@@ -15,7 +15,7 @@
           programGroup="yes"
           desktop="no"
           startup="no" />
- <shortcut name="Start I2P (no window)"
+ <shortcut name="Start Snowveil (no window)"
            target="$INSTALL_PATH\I2P.exe"
            commandLine=""
            workingDirectory="$INSTALL_PATH"
@@ -25,7 +25,7 @@
 	   startMenu="no"
 	   desktop="yes"
            startup="no" />
- <shortcut name="Start I2P (restartable)"
+ <shortcut name="Start Snowveil (restartable)"
            target="$INSTALL_PATH\I2Psvc.exe"
            commandLine="-c wrapper.config"
            workingDirectory="$INSTALL_PATH"
@@ -35,7 +35,7 @@
 	   startMenu="no"
 	   desktop="yes"
            startup="no" />
- <shortcut name="I2P router console"
+ <shortcut name="Snowveil router console"
            target="$INSTALL_PATH\docs\startconsole.html"
            commandLine=""
            workingDirectory="$INSTALL_PATH"
@@ -45,7 +45,7 @@
            startMenu="no"
 	   desktop="yes"
            startup="no" />
- <shortcut name="Uninstall I2P"
+ <shortcut name="Uninstall Snowveil"
            target="$INSTALL_PATH\uninstaller\uninstaller.jar"
            commandLine=""
            iconFile="$INSTALL_PATH\docs\uninstall.ico"

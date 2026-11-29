@@ -260,7 +260,7 @@ public class CSSHelper extends HelperBase {
          if (id != null)
              id = DataHelper.escapeHTML(id);
          else
-             id = _t("I2P Router Console");
+             id = Branding.NAME;
          StringBuilder buf = new StringBuilder(128);
          buf.append("<title>")
             .append(id)

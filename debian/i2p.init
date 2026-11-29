@@ -18,7 +18,7 @@ if [ "`id -ur`" != '0' ]; then
 fi
 
 PATH=/sbin:/usr/sbin:/bin:/usr/bin
-DESC="I2P Router"
+DESC="Snowveil I2P Router"
 NAME="i2p"
 RUN="/var/run/$NAME"
 DAEMON="/usr/sbin/wrapper"

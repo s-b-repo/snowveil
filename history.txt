@@ -1,3 +1,19 @@
+2026-11-29 Snowveil 0.1.0
+ * Snowveil: a variant of I2P 2.14.1 for blocked and watched networks,
+   identical to I2P on the network (see README.md)
+ * NTCP2: Outbound-only through SOCKS 5, HTTP CONNECT or Tor proxies,
+   fail-closed (i2np.ntcp.proxy)
+ * Tor: Router-managed Tor with Snowflake, WebTunnel, obfs4 or meek bridges;
+   several proxies together; peers spread over Tor circuits;
+   clearnet outproxy through Tor exits (i2p.tor.outproxy)
+ * Bridges: Unlisted I2P bridges and bridge-only clients
+   (i2np.ntcp.bridge, i2np.ntcp.bridges)
+ * i2ptunnel: Tor pluggable transport over I2P (i2ptunnel.socks.torPT)
+ * NTCP2: Message 1 no longer waits for the failsafe sweep;
+   no write on a key cancelled earlier in the same selector pass
+ * Console: Snowveil titles, About Snowveil, proxy and bridge status
+ * Update: Notify only by default, as I2P updates would replace Snowveil
+
 2026-11-21 zzz
  * Crypto: Fix end index in 4-arg Arrays.fill() calls
  * i2psnark: Escape tracker error messages in UI

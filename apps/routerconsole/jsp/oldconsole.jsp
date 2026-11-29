@@ -7,7 +7,7 @@
    *   Do not tag this file for translation.
    */
 %>
-<html><head><title>I2P Router Console - internals</title>
+<html><head><title>Snowveil - internals</title>
 <%@include file="css.jsi" %>
 <%@include file="summaryajax.jsi" %>
 </head><body>

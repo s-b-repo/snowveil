@@ -9,7 +9,7 @@
                      xsi:schemaLocation="http://izpack.org/schema/installation http://izpack.org/schema/5.0/izpack-installation-5.0.xsd">
 
     <info>
-        <appname>i2p</appname>
+        <appname>snowveil</appname>
         <appversion>2.14.1</appversion>
         <authors>
             <author name="I2P" email="https://i2p.net/"/>
@@ -364,7 +364,7 @@ At runtime, if the JVM does not have a locale:
                      <arg value="$INSTALL_PATH/man" />
                      <arg value="$INSTALL_PATH/locale" />
              <!-- Placeholder for an OSX 'shortcut' to the router console
-                    <arg value="$INSTALL_PATH/I2P Router Console.webloc" />
+                    <arg value="$INSTALL_PATH/Snowveil Router Console.webloc" />
             -->
                 </args>
             </executable>

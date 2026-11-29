@@ -8,7 +8,7 @@
 <%@include file="summaryajax.jsi" %>
 </head><body>
 <%@include file="summary.jsi" %>
-<h1><%=intl._t("I2P Router Console")%></h1>
+<h1><%=net.i2p.router.web.Branding.NAME%> &middot; <%=intl._t("I2P Router Console")%></h1>
 <div class="news" id="news">
 <%
    if (newshelper.shouldShowNews()) {

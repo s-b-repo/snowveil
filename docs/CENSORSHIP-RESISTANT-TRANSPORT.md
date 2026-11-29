@@ -244,7 +244,8 @@ from the network.
 
 This plays the role of a Snowflake proxy, a volunteer entrance for censored
 Tor users, but over I2P instead of WebRTC. It is not the Snowflake protocol;
-Snowflake itself, through a router-managed Tor, is being built separately.
+Snowflake itself, through a router-managed Tor, is in
+[SNOWFLAKE-AND-TOR.md](SNOWFLAKE-AND-TOR.md).
 
 **Volunteering** (outside the censored country): run a private Tor bridge
 

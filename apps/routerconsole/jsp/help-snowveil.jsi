@@ -1,0 +1,18 @@
+<h2><%=intl._t("About {0}", net.i2p.router.web.Branding.NAME)%></h2>
+<p><b><%=net.i2p.router.web.Branding.getFullName()%></b></p>
+<p><%=intl._t("{0} is a modified version of the I2P router for places where I2P is blocked. On the I2P network it looks exactly like an ordinary I2P router.", net.i2p.router.web.Branding.NAME)%></p>
+<p><%=intl._t("It adds:")%></p>
+<ul>
+<li><%=intl._t("Peer connections only through proxies you choose, or through a Tor that it starts with Snowflake, WebTunnel, obfs4 or meek bridges ({0}).", "<code>i2np.ntcp.proxy</code>")%></li>
+<li><%=intl._t("Several proxies used together, the fastest working one first.")%></li>
+<li><%=intl._t("Peers spread over several Tor circuits, so no single Tor exit sees them all ({0}).", "<code>i2np.ntcp.proxy.circuits</code>")%></li>
+<li><%=intl._t("Clearnet traffic from the HTTP and SOCKS proxies sent out through Tor exits ({0}).", "<code>i2p.tor.outproxy</code>")%></li>
+<li><%=intl._t("Unlisted I2P bridges, to run or to use ({0} and {1}).", "<code>i2np.ntcp.bridge</code>", "<code>i2np.ntcp.bridges</code>")%></li>
+<li><%=intl._t("A Tor pluggable transport that reaches volunteers' Tor bridges through I2P ({0}).", "<code>i2ptunnel.socks.torPT</code>")%></li>
+</ul>
+<p><%=intl._t("These settings go on the {0}. The source includes the full documentation in {1}.",
+"<a href=\"/configadvanced\">" + intl._t("advanced configuration page") + "</a>",
+"<code>docs/SNOWFLAKE-AND-TOR.md</code>, <code>docs/CENSORSHIP-RESISTANT-TRANSPORT.md</code>")%></p>
+<p><%=intl._t("Router updates published by the I2P project would replace {0} with the standard router, so they are not installed automatically: the console tells you when one is available.", net.i2p.router.web.Branding.NAME)%></p>
+<p><%=intl._t("{0} keeps the licenses of I2P and of its components.", net.i2p.router.web.Branding.NAME)%>
+<a href="/viewlicense"><%=intl._t("Licenses")%></a></p>

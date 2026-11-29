@@ -1,8 +1,66 @@
-# I2P
+# Snowveil
 
-This is the source code for the reference Java implementation of I2P.
+Snowveil is a variant of [I2P](https://i2p.net/), based on the reference Java
+I2P router 2.14.1, for places where I2P is blocked or watched. It stays fully
+compatible: on the network a Snowveil router looks like any other I2P router.
 
-Latest release: [https://i2p.net/en/downloads/](https://i2p.net/en/downloads/)
+## What Snowveil adds
+
+| Feature | Setting in `router.config` | Details |
+| --- | --- | --- |
+| Peer connections only through a proxy you choose; never direct, no UDP, no published address | `i2np.ntcp.proxy=socks5://127.0.0.1:1080` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md) |
+| Tor started by Snowveil, reaching the Tor network through Snowflake, WebTunnel, obfs4 or meek bridges | `i2np.ntcp.proxy=snowflake` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md) |
+| Several proxies used together, fastest working one first, failing ones skipped | `i2np.ntcp.proxy=snowflake, tor://127.0.0.1:9050, socks5://127.0.0.1:10808` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#several-proxies-together) |
+| Peers spread over several Tor circuits, so no single exit sees them all | `i2np.ntcp.proxy.circuits=8` (default) | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#spreading-peers-over-tor-circuits) |
+| Clearnet and .onion traffic from the HTTP and SOCKS proxies out through Tor exits, one circuit per site | `i2p.tor.outproxy=true` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#tor-exits-for-clearnet-traffic) |
+| Unlisted I2P bridges: run one, or use only bridges and no reseed servers | `i2np.ntcp.bridge=true` / `i2np.ntcp.bridges=i2pbridge:...` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#i2p-bridges-routers-that-are-not-on-the-public-list) |
+| Tor through I2P: censored Tor users reach volunteers' private Tor bridges over I2P | I2PTunnel SOCKS tunnel with `i2ptunnel.socks.torPT=true` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#tor-through-i2p-hidden-volunteer-entrances-to-tor) |
+
+All settings need a restart. The console's Peers page shows each proxy, the
+router's Tor and its bridges, and the help page has an "About Snowveil"
+section.
+
+### Using them together
+
+In a heavily censored network, combine unlisted bridges with Snowflake:
+
+```
+i2np.ntcp.proxy=snowflake
+i2np.ntcp.bridges=i2pbridge:H4sIAAAAAAAAA...
+```
+
+The censor sees only Snowflake's WebRTC traffic. Tor exits see only
+connections to bridge addresses that are listed nowhere, plus any reseed
+request, which also goes through Tor. The bridges supply the first routers as
+well. Each part has been tested live on its own; this combination has not.
+
+Outside the censored network, volunteer by running an I2P bridge
+(`i2np.ntcp.bridge=true`), a private Tor bridge behind an I2P server tunnel
+for Tor through I2P, or both.
+
+Never point `i2np.ntcp.proxy` at a Tor that itself reaches Tor through this
+router's Tor-through-I2P tunnel: each would wait for the other forever. The
+tunnel warns about this at startup.
+
+### Differences from I2P to know about
+
+- **Same identity on the network.** Version string, network ID and protocols
+  are I2P's. Keep them that way: a router that announces it is different is
+  easy to pick out and block.
+- **Same configuration directory as I2P** (`~/.i2p` on Linux, for example).
+  Install Snowveil instead of I2P, not beside it, and never run both at once.
+- **No automatic updates from the I2P project.** They would replace Snowveil
+  with the standard router, so the console only tells you when one is
+  available. Update by building this branch.
+- **Names.** The installer uses a `snowveil` folder, and shortcuts, the
+  Windows service and the systemd unit describe themselves as Snowveil. The
+  package and service IDs are still `i2p`, so existing scripts keep working.
+- **Report problems with Snowveil's additions here**, not to the I2P project.
+
+## Based on I2P
+
+The rest of this file is I2P's own README. Snowveil is built and installed the
+same way.
 
 ## Installing
 
