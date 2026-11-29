@@ -610,14 +610,7 @@ public abstract class TransportImpl implements Transport {
      *  @param address null to remove all
      */
     protected void replaceAddress(RouterAddress address) {
-        boolean isIPv6;
-        if (address != null) {
-            isIPv6 = TransportUtil.isIPv6(address);
-            if (_log.shouldWarn())
-                _log.warn("Replacing IPv" + (isIPv6 ? '6' : '4') + " address with " + address, new Exception());
-        } else {
-            isIPv6 = false;
-        }
+        boolean isIPv6 = address != null && TransportUtil.isIPv6(address);
         int sz;
         synchronized(_currentAddresses) {
             if (address == null) {
@@ -649,8 +642,6 @@ public abstract class TransportImpl implements Transport {
      *  @since 0.9.20
      */
     protected void removeAddress(RouterAddress address) {
-        if (_log.shouldWarn())
-             _log.warn("Removing address " + address, new Exception());
         boolean changed;
         int sz;
         synchronized(_currentAddresses) {

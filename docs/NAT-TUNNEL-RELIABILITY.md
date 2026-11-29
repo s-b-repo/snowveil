@@ -29,6 +29,9 @@ minutes and periodic maintenance discards them even if traffic stops. The relay
 proximity check retains the corroborated local network prefix. A single peer
 can supply a provisional hint during startup, and it expires if no peer follows
 up. These checks use reports peers already send during ordinary operation.
+Routine decision and rebuild messages identify the address family and outcome.
+The router's separate configuration and IP-change event history still record
+accepted address changes.
 Discovery can still take time on a router with very few peers. The report and
 migration diagnostics omit the pair of endpoints. Routine bad data headers,
 authentication failures and duplicates use debug-level messages that omit peer

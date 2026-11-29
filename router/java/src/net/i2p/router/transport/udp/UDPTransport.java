@@ -2941,8 +2941,6 @@ public class UDPTransport extends TransportImpl {
      *  @since IPv6
      */
     private RouterAddress rebuildExternalAddress(byte[] ip, int port, boolean allowRebuildRouterInfo) {
-        if (_log.shouldDebug())
-            _log.debug("REA3 " + Addresses.toString(ip, port));
         if (ip == null)
             return rebuildExternalAddress((String) null, port, allowRebuildRouterInfo);
         if (isValid(ip))
@@ -2972,9 +2970,9 @@ public class UDPTransport extends TransportImpl {
      *              or ":" to force IPv6 introducer rebuild
      */
     private RouterAddress locked_rebuildExternalAddress(String host, int port, boolean allowRebuildRouterInfo) {
-        if (_log.shouldDebug())
-            _log.debug("REA4 " + host + ' ' + port, new Exception());
         boolean isIPv6 = host != null && host.contains(":");
+        if (_log.shouldDebug())
+            _log.debug("Rebuilding external IPv" + (isIPv6 ? '6' : '4') + " transport address");
         if (isIPv6 && host.equals(":"))
             host = null;
         OrderedProperties options = new OrderedProperties(); 
@@ -3013,7 +3011,7 @@ public class UDPTransport extends TransportImpl {
             RouterAddress addr = new RouterAddress(getPublishStyle(), options, SSU_OUTBOUND_COST);
             if (!addr.deepEquals(current)) {
                 if (_log.shouldInfo())
-                    _log.info("Address rebuilt: " + addr, new Exception());
+                    _log.info("Rebuilt hidden SSU transport address");
                 replaceAddress(addr);
                 if (allowRebuildRouterInfo)
                     rebuildRouterInfo();
@@ -3120,7 +3118,7 @@ public class UDPTransport extends TransportImpl {
 
             if (wantsRebuild) {
                 if (_log.shouldLog(Log.INFO))
-                    _log.info("Address rebuilt: " + addr, new Exception());
+                    _log.info("Rebuilt external IPv" + (isIPv6 ? '6' : '4') + " transport address");
                 replaceAddress(addr);
                 if (!isIPv6 &&
                     getCurrentAddress(true) == null &&
