@@ -20,14 +20,14 @@ four things:
 Install Tor, for example `apt install tor` on Debian or Ubuntu. If Tor Browser
 is installed instead, its `tor` is found automatically.
 
-For the Snowflake client, Snowveil carries its own: `snowflake/` is the Tor
+For the Snowflake client, Enrogel carries its own: `snowflake/` is the Tor
 Project's Snowflake with 13 security and reliability fixes (see
 `snowflake/AUDIT.md`). Build it with Go and copy it into a folder named `pt`
-in the Snowveil installation directory, the one that contains `lib/`:
+in the Enrogel installation directory, the one that contains `lib/`:
 
 ```
 installer/pt/build-snowflake-client.sh
-mkdir -p ~/snowveil/pt && cp build/pt/snowflake-client ~/snowveil/pt/
+mkdir -p ~/enrogel/pt && cp build/pt/snowflake-client ~/enrogel/pt/
 ```
 
 The router prefers that client to any other. Without it, a system
@@ -81,7 +81,7 @@ address and random-looking bytes.
 | `i2np.ntcp.proxy.circuits` | `8` | Tor circuits to spread peers over. `0` lets Tor put every peer on one circuit. At most 256. |
 | `i2p.tor.outproxy` | not set | `true` sends clearnet traffic from I2P's client proxies through the Tor or SOCKS proxies in `i2np.ntcp.proxy`. A keyword or `tor://host:port` names a Tor for this alone, for a router that otherwise connects to peers directly. |
 | `i2p.tor.path` | search | The `tor` executable. Default: `PATH`, common system locations, then Tor Browser. |
-| `i2p.tor.pt.<keyword>` | search | The client for one transport, such as `i2p.tor.pt.snowflake=/usr/bin/snowflake-client`. Default: Snowveil's own `pt` folder in the installation directory, then next to `tor` (Tor Browser's `PluggableTransports`), then `PATH`. |
+| `i2p.tor.pt.<keyword>` | search | The client for one transport, such as `i2p.tor.pt.snowflake=/usr/bin/snowflake-client`. Default: Enrogel's own `pt` folder in the installation directory, then next to `tor` (Tor Browser's `PluggableTransports`), then `PATH`. |
 | `i2p.tor.socksPort` | free port | Loopback SOCKS port of the router's Tor. |
 
 All take effect at restart.

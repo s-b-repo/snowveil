@@ -49,7 +49,7 @@ public class ConfigUpdateHandler extends FormHandler {
     public static final long DEFAULT_REFRESH_FREQ = 36*60*60*1000l;
     public static final String DEFAULT_REFRESH_FREQUENCY = Long.toString(DEFAULT_REFRESH_FREQ);
     public static final String PROP_UPDATE_POLICY = "router.updatePolicy";
-    /** notify only: an I2P project update would replace Snowveil with the standard router */
+    /** notify only: an I2P project update would replace Enrogel with the standard router */
     public static final String DEFAULT_UPDATE_POLICY = "notify";
     public static final String PROP_SHOULD_PROXY = "router.updateThroughProxy";
     public static final boolean DEFAULT_SHOULD_PROXY = true;

@@ -7,7 +7,7 @@
    *   Do not tag this file for translation.
    */
 %>
-<html><head><title>Snowveil - Debug</title>
+<html><head><title>Enrogel - Debug</title>
 <%@include file="css.jsi" %>
 <%@include file="summaryajax.jsi" %>
 </head><body>

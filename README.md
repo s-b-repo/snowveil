@@ -1,15 +1,15 @@
-# Snowveil
+# Enrogel
 
-Snowveil is a variant of [I2P](https://i2p.net/), based on the reference Java
+Enrogel is a variant of [I2P](https://i2p.net/), based on the reference Java
 I2P router 2.14.1, for places where I2P is blocked or watched. It stays fully
-compatible: on the network a Snowveil router looks like any other I2P router.
+compatible: on the network an Enrogel router looks like any other I2P router.
 
-## What Snowveil adds
+## What Enrogel adds
 
 | Feature | Setting in `router.config` | Details |
 | --- | --- | --- |
 | Peer connections only through a proxy you choose; never direct, no UDP, no published address | `i2np.ntcp.proxy=socks5://127.0.0.1:1080` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md) |
-| Tor started by Snowveil, reaching the Tor network through Snowflake, WebTunnel, obfs4 or meek bridges | `i2np.ntcp.proxy=snowflake` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md) |
+| Tor started by Enrogel, reaching the Tor network through Snowflake, WebTunnel, obfs4 or meek bridges | `i2np.ntcp.proxy=snowflake` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md) |
 | Its own hardened Snowflake client: the Tor Project's Snowflake with 13 security and reliability fixes, preferred over any other client | build with `installer/pt/build-snowflake-client.sh`, copy to `pt/` | [snowflake/AUDIT.md](snowflake/AUDIT.md) |
 | Several proxies used together, fastest working one first, failing ones skipped | `i2np.ntcp.proxy=snowflake, tor://127.0.0.1:9050, socks5://127.0.0.1:10808` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#several-proxies-together) |
 | Peers spread over several Tor circuits, so no single exit sees them all | `i2np.ntcp.proxy.circuits=8` (default) | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#spreading-peers-over-tor-circuits) |
@@ -18,7 +18,7 @@ compatible: on the network a Snowveil router looks like any other I2P router.
 | Tor through I2P: censored Tor users reach volunteers' private Tor bridges over I2P | I2PTunnel SOCKS tunnel with `i2ptunnel.socks.torPT=true` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#tor-through-i2p-hidden-volunteer-entrances-to-tor) |
 
 All settings need a restart. The console's Peers page shows each proxy, the
-router's Tor and its bridges, and the help page has an "About Snowveil"
+router's Tor and its bridges, and the help page has an "About Enrogel"
 section.
 
 ### Using them together
@@ -49,21 +49,21 @@ tunnel warns about this at startup.
   are I2P's. Keep them that way: a router that announces it is different is
   easy to pick out and block.
 - **Same configuration directory as I2P** (`~/.i2p` on Linux, for example).
-  Install Snowveil instead of I2P, not beside it, and never run both at once.
-- **No automatic updates from the I2P project.** They would replace Snowveil
+  Install Enrogel instead of I2P, not beside it, and never run both at once.
+- **No automatic updates from the I2P project.** They would replace Enrogel
   with the standard router, so the console only tells you when one is
   available. Update by building this branch.
-- **Names.** The installer uses a `snowveil` folder, and shortcuts, the
-  Windows service and the systemd unit describe themselves as Snowveil. The
+- **Names.** The installer uses a `enrogel` folder, and shortcuts, the
+  Windows service and the systemd unit describe themselves as Enrogel. The
   package and service IDs are still `i2p`, so existing scripts keep working.
-- **Report problems with Snowveil's additions here**, not to the I2P project.
+- **Report problems with Enrogel's additions here**, not to the I2P project.
 - **`snowflake/` is a separate program** with its own license
   ([snowflake/LICENSE](snowflake/LICENSE)), merged with its history from the
   Tor Project's Snowflake.
 
 ## Based on I2P
 
-The rest of this file is I2P's own README. Snowveil is built and installed the
+The rest of this file is I2P's own README. Enrogel is built and installed the
 same way.
 
 ## Installing

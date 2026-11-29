@@ -52,7 +52,7 @@ public class ManagedTor {
     public static final String PROP_SOCKS_PORT = "i2p.tor.socksPort";
 
     static final String DIR = "tor";
-    /** Snowveil's own transport clients, in the installation directory */
+    /** Enrogel's own transport clients, in the installation directory */
     static final String BUNDLED_DIR = "pt";
     static final String BRIDGES_FILE = "bridges.txt";
     static final String CUSTOM_FILE = "torrc-custom";
@@ -533,7 +533,7 @@ public class ManagedTor {
     }
 
     /**
-     *  Search order: the configured path, Snowveil's own clients in the "pt"
+     *  Search order: the configured path, Enrogel's own clients in the "pt"
      *  folder of the installation (built from snowflake/, see
      *  installer/pt/build-snowflake-client.sh), next to tor (Tor Browser
      *  layout), then PATH and common locations.

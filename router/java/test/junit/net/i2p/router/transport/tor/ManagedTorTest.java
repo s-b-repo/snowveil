@@ -134,7 +134,7 @@ public class ManagedTorTest {
         tor.start();
         assertTrue(tor.awaitReady(15000));
         String torrc = read(new File(configDir, "tor/torrc.seen"));
-        assertTrue("Snowveil's own client comes before any system one",
+        assertTrue("Enrogel's own client comes before any system one",
                    torrc.contains("ClientTransportPlugin snowflake exec " + client.getAbsolutePath() + "\n"));
     }
 

@@ -17,7 +17,7 @@
 # root> systemctl --system daemon-reload
 
 [Unit]
-Description=Snowveil I2P router (load-balanced unspoofable packet switching network)
+Description=Enrogel I2P router (load-balanced unspoofable packet switching network)
 After=local-fs.target network.target time-sync.target
 
 [Service]

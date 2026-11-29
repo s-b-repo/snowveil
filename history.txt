@@ -1,5 +1,5 @@
-2026-11-29 Snowveil 0.1.0
- * Snowveil: a variant of I2P 2.14.1 for blocked and watched networks,
+2026-11-29 Enrogel 0.1.0
+ * Enrogel: a variant of I2P 2.14.1 for blocked and watched networks,
    identical to I2P on the network (see README.md)
  * NTCP2: Outbound-only through SOCKS 5, HTTP CONNECT or Tor proxies,
    fail-closed (i2np.ntcp.proxy)
@@ -13,8 +13,8 @@
    preferred by the router when built into the pt folder
  * NTCP2: Message 1 no longer waits for the failsafe sweep;
    no write on a key cancelled earlier in the same selector pass
- * Console: Snowveil titles, About Snowveil, proxy and bridge status
- * Update: Notify only by default, as I2P updates would replace Snowveil
+ * Console: Enrogel titles, About Enrogel, proxy and bridge status
+ * Update: Notify only by default, as I2P updates would replace Enrogel
 
 2026-11-21 zzz
  * Crypto: Fix end index in 4-arg Arrays.fill() calls

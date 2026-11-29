@@ -1,11 +1,11 @@
 #!/bin/sh
 #
-# Build Snowveil's Snowflake client from snowflake/ (the hardened fork of the
+# Build Enrogel's Snowflake client from snowflake/ (the hardened fork of the
 # Tor Project's Snowflake). Requires Go; see snowflake/go.mod for the version.
 #
 # Output: build/pt/snowflake-client (snowflake-client.exe on Windows).
-# Copy it into a folder named "pt" in the Snowveil installation directory, the
-# one that contains lib/ (for example ~/snowveil/pt or /usr/share/i2p/pt). The
+# Copy it into a folder named "pt" in the Enrogel installation directory, the
+# one that contains lib/ (for example ~/enrogel/pt or /usr/share/i2p/pt). The
 # router finds it there and prefers it to any other Snowflake client.
 #
 # Cross-compile with the usual Go variables, for example:
