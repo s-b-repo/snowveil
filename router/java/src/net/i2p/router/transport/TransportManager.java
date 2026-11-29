@@ -42,6 +42,7 @@ import net.i2p.router.RouterContext;
 import static net.i2p.router.transport.Transport.AddressSource.*;
 import net.i2p.router.transport.crypto.X25519KeyFactory;
 import net.i2p.router.transport.ntcp.NTCPTransport;
+import net.i2p.router.transport.tor.TorManager;
 import net.i2p.router.transport.udp.UDPTransport;
 import net.i2p.util.Addresses;
 import net.i2p.util.Log;
@@ -437,6 +438,9 @@ public class TransportManager implements TransportEventListener {
     synchronized void startListening() {
         if (_xdhThread != null && _xdhThread.getState() == Thread.State.NEW)
             _xdhThread.start();
+        // Start any router-managed Tor first, as NTCP2 may connect only through it.
+        // Idempotent, so a transport restart leaves a running Tor alone.
+        TorManager.startIfConfigured(_context);
         // For now, only start UPnP if we have no publicly-routable addresses
         // so we don't open the listener ports to the world.
         // Maybe we need a config option to force on? Probably not.

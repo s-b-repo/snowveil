@@ -191,6 +191,13 @@ public final class LiveRouterSmoke {
         config.setProperty("router.outboundPool.quantity", "2");
         config.setProperty("router.outboundPool.backupQuantity", "0");
         config.setProperty("stat.full", "true");
+        // run_live.py --set KEY=VALUE, applied last
+        String extra = System.getProperty("live.routerConfig");
+        if (extra != null) {
+            Properties settings = new Properties();
+            DataHelper.loadProps(settings, new java.io.File(extra));
+            config.putAll(settings);
+        }
         DataHelper.storeProps(config, configPath.toFile());
         Properties logging = new Properties();
         logging.setProperty("logger.defaultLevel", "WARN");

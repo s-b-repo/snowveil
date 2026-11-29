@@ -61,9 +61,8 @@ public class EventPumperProxyTest {
     @Test
     public void socks5ExchangeCompletesBeforeAnyNtcp2Bytes() throws Exception {
         try (FakeProxy proxy = FakeProxy.socks5(new byte[] { 5, 0, 0, 1, 0, 0, 0, 0, 0, 0 })) {
-            when(transport.getProxyAddress()).thenReturn(proxy.address());
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5");
+            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5", proxy.address());
             pumper.registerConnect(c.con);
             assertTrue("proxy exchange", proxy.done.await(10, TimeUnit.SECONDS));
             assertEquals("198.51.100.23:23456", proxy.target.get());
@@ -72,15 +71,16 @@ public class EventPumperProxyTest {
             verify(c.con).proxyHandshakeComplete();
             verify(transport, never()).markUnreachable(any(Hash.class));
             verify(c.con, never()).closeOnTimeout(anyString(), any());
+            assertEquals("connect time recorded for proxy selection", 120, c.endpoint.getLatency());
+            assertTrue(c.endpoint.isHealthy(System.currentTimeMillis()));
         }
     }
 
     @Test
     public void httpConnectExchangeCompletesBeforeAnyNtcp2Bytes() throws Exception {
         try (FakeProxy proxy = FakeProxy.http("HTTP/1.1 200 Connection established\r\n\r\n")) {
-            when(transport.getProxyAddress()).thenReturn(proxy.address());
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "http");
+            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "http", proxy.address());
             pumper.registerConnect(c.con);
             assertTrue("proxy exchange", proxy.done.await(10, TimeUnit.SECONDS));
             assertEquals("198.51.100.23:23456", proxy.target.get());
@@ -92,22 +92,21 @@ public class EventPumperProxyTest {
     @Test
     public void unreachablePeerReportedByProxyIsMarkedUnreachable() throws Exception {
         try (FakeProxy proxy = FakeProxy.socks5(new byte[] { 5, 4, 0, 1, 0, 0, 0, 0, 0, 0 })) {
-            when(transport.getProxyAddress()).thenReturn(proxy.address());
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5");
+            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5", proxy.address());
             pumper.registerConnect(c.con);
             verify(c.con, timeout(5000)).closeOnTimeout(eq("proxy failed: SOCKS 5 host unreachable"), isNull());
             verify(transport).markUnreachable(peerHash);
             verify(c.con, never()).outboundConnected();
+            assertTrue("the proxy answered, so it is not backed off", c.endpoint.isHealthy(System.currentTimeMillis()));
         }
     }
 
     @Test
     public void proxyAuthenticationFailureDoesNotBlamePeer() throws Exception {
         try (FakeProxy proxy = FakeProxy.socks5Raw(new byte[] { 5, (byte) 0xff })) {
-            when(transport.getProxyAddress()).thenReturn(proxy.address());
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5");
+            Connection c = new Connection(new byte[] { (byte) 198, 51, 100, 23 }, 23456, "socks5", proxy.address());
             pumper.registerConnect(c.con);
             verify(c.con, timeout(5000)).closeOnTimeout(eq("proxy failed: proxy requires authentication"), isNull());
             verify(transport, never()).markUnreachable(any(Hash.class));
@@ -123,22 +122,23 @@ public class EventPumperProxyTest {
             try (ServerSocket s = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
                 closedPort = s.getLocalPort();
             }
-            when(transport.getProxyAddress()).thenReturn(new InetSocketAddress(InetAddress.getLoopbackAddress(), closedPort));
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), "socks5");
+            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), "socks5",
+                                          new InetSocketAddress(InetAddress.getLoopbackAddress(), closedPort));
             pumper.registerConnect(c.con);
             verify(c.con, timeout(5000)).closeOnTimeout(startsWith("proxy failed: "), isNull());
             verify(transport, never()).markUnreachable(any(Hash.class));
             assertNoConnection(peer);
+            assertFalse("a down proxy is avoided while others work",
+                        c.endpoint.isHealthy(System.currentTimeMillis()));
         }
     }
 
     @Test
     public void missingProxyAddressNeverConnectsDirectly() throws Exception {
         try (ServerSocket peer = new ServerSocket(0, 5, InetAddress.getLoopbackAddress())) {
-            when(transport.getProxyAddress()).thenReturn(null);
             pumper.startPumping();
-            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), "socks5");
+            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), "socks5", null);
             pumper.registerConnect(c.con);
             verify(c.con, timeout(5000)).closeOnTimeout(startsWith("proxy failed: "), isNull());
             verify(transport, never()).markUnreachable(any(Hash.class));
@@ -159,7 +159,7 @@ public class EventPumperProxyTest {
             Field f = EventPumper.class.getDeclaredField("_selector");
             f.setAccessible(true);
             f.set(pumper, selector);
-            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), null);
+            Connection c = new Connection(new byte[] { 127, 0, 0, 1 }, peer.getLocalPort(), null, null);
             pumper.registerConnect(c.con);
             pumper.wantsWrite(c.con);
             Method run = EventPumper.class.getDeclaredMethod("runDelayedEvents");
@@ -196,6 +196,26 @@ public class EventPumperProxyTest {
         }
     }
 
+    /**
+     *  Through Tor, a peer or exit often closes a new connection at once. The read
+     *  then closes the connection and cancels its key; a write selected in the same
+     *  pass used to throw CancelledKeyException and log a stack trace.
+     */
+    @Test
+    public void noWriteOnAKeyCancelledEarlierInTheSamePass() throws Exception {
+        SelectionKey key = mock(SelectionKey.class);
+        NTCPConnection con = mock(NTCPConnection.class);
+        when(key.readyOps()).thenReturn(SelectionKey.OP_WRITE);
+        when(key.isValid()).thenReturn(false);
+        when(key.attachment()).thenReturn(con);
+        Method m = EventPumper.class.getDeclaredMethod("processKeys", java.util.Set.class);
+        m.setAccessible(true);
+        m.invoke(pumper, java.util.Collections.singleton(key));
+        verify(con, never()).getWriteLock();
+        verify(con, never()).getChannel();
+        verify(con, never()).close();
+    }
+
     // ---- helpers ----
 
     private static void assertNoConnection(ServerSocket peer) throws IOException {
@@ -211,8 +231,14 @@ public class EventPumperProxyTest {
         final SocketChannel channel;
         final AtomicReference<SelectionKey> key = new AtomicReference<SelectionKey>();
         final AtomicReference<ProxyHandshake> handshake = new AtomicReference<ProxyHandshake>();
+        /** null if direct, or a proxied connection whose proxy address is missing */
+        final ProxyPool.Endpoint endpoint;
 
-        Connection(byte[] ip, int port, String proxyType) throws IOException {
+        /**
+         *  @param proxyType null for a direct connection
+         *  @param proxyAddress where the proxy listens; null to model a missing proxy
+         */
+        Connection(byte[] ip, int port, String proxyType, InetSocketAddress proxyAddress) throws IOException {
             channel = SocketChannel.open();
             channel.configureBlocking(false);
             OrderedProperties props = new OrderedProperties();
@@ -222,6 +248,9 @@ public class EventPumperProxyTest {
             if (proxyType != null) {
                 OutboundProxy proxy = OutboundProxy.parse(proxyType + "://127.0.0.1:1");
                 handshake.set(proxy.newHandshake(ip, port));
+                endpoint = proxyAddress != null ? new ProxyPool.Endpoint(proxy, proxyAddress, false) : null;
+            } else {
+                endpoint = null;
             }
             RouterIdentity ident = mock(RouterIdentity.class);
             when(ident.calculateHash()).thenReturn(peerHash);
@@ -232,6 +261,8 @@ public class EventPumperProxyTest {
             when(con.isWriteBufEmpty()).thenReturn(true);
             when(con.isProxied()).thenReturn(proxyType != null);
             when(con.getProxyHandshake()).thenAnswer(inv -> handshake.get());
+            when(con.getProxyEndpoint()).thenReturn(endpoint);
+            when(con.getTimeSinceCreated(anyLong())).thenReturn(120L);
             doAnswer(inv -> { handshake.set(null); return null; }).when(con).proxyHandshakeComplete();
             doAnswer(inv -> { key.set(inv.getArgument(0)); return null; }).when(con).setKey(any());
             when(con.getKey()).thenAnswer(inv -> key.get());

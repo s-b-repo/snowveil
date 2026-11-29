@@ -27,6 +27,9 @@ def main():
     parser.add_argument("--skip-build", action="store_true", help="Use jars from an already validated build")
     parser.add_argument("--core-jar", type=Path, help="Use a staged core jar with installation-specific bundled resources")
     parser.add_argument("--router-jar", type=Path, help="Use this router jar, e.g. a variant for an A/B comparison")
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="settings",
+                        help="Extra router.config setting, applied last; repeatable, "
+                             "e.g. i2p.tor.pt.snowflake=/usr/bin/snowflake-client")
     parser.add_argument("--verification", choices=("connectivity", "observe"), default="connectivity",
                         help="Require working tunnels by default; observe preserves completion-only operation")
     parser.add_argument("--min-roundtrips", type=int, default=1)
@@ -38,6 +41,10 @@ def main():
         parser.error("verification thresholds must be at least one")
     if (args.mode == "ntcp2-proxy") != (args.proxy is not None):
         parser.error("--proxy is required with, and only valid with, --mode ntcp2-proxy")
+    for setting in args.settings:
+        key, sep, value = setting.partition("=")
+        if not sep or not key.strip() or any(c in setting for c in "\r\n"):
+            parser.error("--set takes KEY=VALUE on one line")
     repo = Path(__file__).resolve().parents[2]
     runtime = args.runtime.resolve()
     runtime.parent.mkdir(parents=True, exist_ok=True)
@@ -49,7 +56,9 @@ def main():
         env = os.environ.copy()
         if args.java_home:
             env["JAVA_HOME"] = str(args.java_home)
-        subprocess.run([str(repo / "gradlew"), "--no-daemon", ":router:jar", ":apps:streaming:jar"],
+        # every jar copied below, so a fresh checkout works too
+        subprocess.run([str(repo / "gradlew"), "--no-daemon", ":router:jar", ":apps:ministreaming:jar",
+                        ":apps:streaming:jar"],
                        cwd=repo, env=env, check=True)
     artifacts = Path(tempfile.mkdtemp(prefix="i2p-live-artifacts-", dir=runtime.parent))
     lib = artifacts / "lib"
@@ -81,12 +90,18 @@ def main():
     classpath = str(lib / "*")
     subprocess.run([javac, "-cp", classpath, "-d", str(classes),
                     str(repo / "tests/live/LiveRouterSmoke.java")], cwd=repo, check=True)
-    command = [java, "-Xms64m", "-Xmx384m", "-cp", str(classes) + os.pathsep + classpath,
-               "net.i2p.router.transport.udp.LiveRouterSmoke", str(repo), str(runtime),
-               str(args.duration), str(args.port), args.mode]
+    command = [java, "-Xms64m", "-Xmx384m"]
+    if args.settings:
+        extra = artifacts / "extra-router.config"
+        extra.write_text("".join(s.strip() + "\n" for s in args.settings))
+        command.append("-Dlive.routerConfig=" + str(extra))
+    command += ["-cp", str(classes) + os.pathsep + classpath,
+                "net.i2p.router.transport.udp.LiveRouterSmoke", str(repo), str(runtime),
+                str(args.duration), str(args.port), args.mode]
     if args.proxy:
         command.append(args.proxy)
     metadata = {"runtime": str(runtime), "artifacts": str(artifacts), "mode": args.mode,
+                "extraRouterConfig": args.settings,
                 "durationSeconds": args.duration, "jarSha256": manifest, "command": command,
                 "verification": args.verification, "minRoundtrips": args.min_roundtrips,
                 "minTwoHopSamples": args.min_two_hop_samples}

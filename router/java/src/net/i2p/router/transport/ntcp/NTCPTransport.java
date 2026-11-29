@@ -114,8 +114,11 @@ public class NTCPTransport extends TransportImpl {
     public static final String PROP_BIND_INTERFACE = "i2np.ntcp.bindInterface";
 
     /**
-     *  Send every outbound NTCP2 connection through this proxy, for example
-     *  "socks5://127.0.0.1:9050" or "http://127.0.0.1:8080". See OutboundProxy.
+     *  Send every outbound NTCP2 connection through a proxy, for example
+     *  "snowflake" (a router-managed Tor using Snowflake bridges),
+     *  "tor://127.0.0.1:9050", "socks5://127.0.0.1:1080" or
+     *  "http://127.0.0.1:8080", or a list of them used together.
+     *  See ProxyPool and OutboundProxy.
      *
      *  When set, even if invalid, the router never connects to peers directly:
      *  SSU2, UPnP and inbound NTCP2 are disabled, no IP address is published,
@@ -133,8 +136,7 @@ public class NTCPTransport extends TransportImpl {
     static final int PROXY_ESTABLISH_TIMEOUT = 30*1000;
 
     /** non-null only if PROP_PROXY is set and valid */
-    private final OutboundProxy _proxy;
-    private final InetSocketAddress _proxyAddress;
+    private final ProxyPool _proxyPool;
     /** PROP_PROXY is set, whether or not it is valid */
     private final boolean _proxyRequired;
 
@@ -251,26 +253,18 @@ public class NTCPTransport extends TransportImpl {
         _context.statManager().createRateStat("ntcp.proxyTargetUnreachable", "Outbound proxy could not reach the peer", "ntcp", RATES);
 
         _proxyRequired = isProxyConfigured(ctx);
-        OutboundProxy proxy = null;
-        InetSocketAddress proxyAddress = null;
+        ProxyPool pool = null;
         if (_proxyRequired) {
             try {
-                proxy = OutboundProxy.parse(ctx.getProperty(PROP_PROXY));
-                proxyAddress = proxy.resolve();
-                _log.logAlways(Log.WARN, "NTCP2 connects to peers only through the " + proxy +
+                pool = ProxyPool.createFor(ctx, ctx.getProperty(PROP_PROXY));
+                _log.logAlways(Log.WARN, "NTCP2 connects to peers only through " + pool +
                                          "; SSU2, UPnP and inbound connections are disabled");
             } catch (IllegalArgumentException iae) {
-                proxy = null;
                 _log.log(Log.CRIT, "Invalid " + PROP_PROXY + " setting (" + iae.getMessage() +
                                    "); no peer connections will be made until it is corrected");
-            } catch (UnknownHostException uhe) {
-                proxy = null;
-                _log.log(Log.CRIT, "Cannot resolve the " + PROP_PROXY + " host" +
-                                   "; no peer connections will be made until it is corrected");
             }
         }
-        _proxy = proxy;
-        _proxyAddress = proxyAddress;
+        _proxyPool = pool;
 
         _endpoints = new HashSet<InetSocketAddress>(4);
         _establishing = new ConcurrentHashSet<NTCPConnection>(16);
@@ -359,16 +353,16 @@ public class NTCPTransport extends TransportImpl {
     }
 
     /**
-     *  @return the configured proxy, or null if none is configured or it is invalid
+     *  @return the configured proxies, or null if none is configured or the setting is invalid
      *  @since 0.9.72
      */
-    public OutboundProxy getProxy() { return _proxy; }
+    public ProxyPool getProxyPool() { return _proxyPool; }
 
     /**
-     *  @return the resolved proxy address, or null if no valid proxy is configured
+     *  @return true if PROP_PROXY is set, even if invalid: peers are never contacted directly
      *  @since 0.9.72
      */
-    InetSocketAddress getProxyAddress() { return _proxyAddress; }
+    public boolean isProxyRequired() { return _proxyRequired; }
 
     /**
      *  Pick a port if not previously configured.
@@ -454,6 +448,7 @@ public class NTCPTransport extends TransportImpl {
             NTCPConnection con = null;
             int newVersion = 0;
             boolean fail = false;
+            boolean noProxy = false;
             synchronized (_conLock) {
                 con = _conByIdent.get(ih);
                 if (con == null) {
@@ -461,13 +456,20 @@ public class NTCPTransport extends TransportImpl {
                     if (addr != null) {
                         newVersion = getNTCPVersion(addr);
                         // A configured but unusable proxy must never fall back to a direct connection
-                        if (_proxyRequired && _proxy == null)
-                            newVersion = 0;
+                        ProxyPool.Endpoint endpoint = null;
+                        if (_proxyRequired) {
+                            endpoint = _proxyPool != null ? _proxyPool.select() : null;
+                            if (endpoint == null) {
+                                newVersion = 0;
+                                noProxy = true;
+                            }
+                        }
                         if (newVersion != 0) {
                             try {
                                 con = new NTCPConnection(_context, this, ident, addr, newVersion);
-                                if (_proxy != null)
-                                    con.setProxyHandshake(_proxy.newHandshake(addr.getIP(), addr.getPort()));
+                                if (endpoint != null)
+                                    con.setProxy(endpoint, endpoint.newHandshake(addr.getIP(), addr.getPort(),
+                                                                                 _proxyPool.isolation(endpoint, ih)));
                                 establishing(con);
                                 //if (_log.shouldLog(Log.DEBUG))
                                 //    _log.debug("Send on a new con: " + con + " at " + addr + " for " + ih);
@@ -497,8 +499,13 @@ public class NTCPTransport extends TransportImpl {
             }
             if (fail) {
                 // race, RI changed out from under us, maybe SSU can handle it
-                if (_log.shouldLog(Log.WARN))
+                if (noProxy) {
+                    // a router-managed Tor stopped or is restarting since the bid
+                    if (_log.shouldInfo())
+                        _log.info("No outbound proxy is ready for " + ih.toBase64());
+                } else if (_log.shouldLog(Log.WARN)) {
                     _log.warn("we bid on a peer with a bad address? " + target);
+                }
                 afterSend(msg, false);
                 return;
             }
@@ -608,8 +615,9 @@ public class NTCPTransport extends TransportImpl {
     public TransportBid bid(RouterInfo toAddress, int dataSize) {
         if (!isAlive())
             return null;
-        // fail closed: an unusable proxy setting must not lead to direct connections
-        if (_proxyRequired && _proxy == null)
+        // fail closed: an unusable proxy setting must not lead to direct connections,
+        // and while a router-managed Tor bootstraps there is no way to reach peers
+        if (_proxyRequired && (_proxyPool == null || !_proxyPool.isUsable()))
             return null;
         // passed in dataSize assumes 16 byte header, if NTCP2 then
         // we have a 9-byte header so there's 7 to spare

@@ -59,11 +59,16 @@ i2np.ntcp.proxy=socks5://127.0.0.1:9050
 
 | Situation | Outer transport | Setting |
 | --- | --- | --- |
-| I2P blocked, Tor reachable | Tor | `socks5://127.0.0.1:9050` |
-| Tor also blocked | Tor with Snowflake, WebTunnel or obfs4 bridges (`UseBridges 1` and a `Bridge` line in `torrc`, or Tor Browser's port 9150) | `socks5://127.0.0.1:9050` |
+| I2P blocked, Tor reachable | Tor you run, with peers spread over circuits | `tor://127.0.0.1:9050` |
+| Tor also blocked | Tor started by I2P with Snowflake, WebTunnel, obfs4 or meek bridges | `snowflake` (see [SNOWFLAKE-AND-TOR.md](SNOWFLAKE-AND-TOR.md)) |
 | Own server abroad | Xray or sing-box (VLESS + REALITY), Hysteria2, Shadowsocks, with a local SOCKS inbound | `socks5://127.0.0.1:10808` |
 | SSH to any server abroad | `ssh -N -D 1080 user@server` | `socks5://127.0.0.1:1080` |
 | Workplace or school proxy | HTTP proxy that allows CONNECT | `http://user:password@proxy:3128` |
+
+Several entries can be listed together, separated by commas, and the router
+then uses the fastest working one. The router can also start Tor itself with
+pluggable-transport bridges, spread peers over several Tor circuits, and send
+clearnet traffic through Tor exits. See [SNOWFLAKE-AND-TOR.md](SNOWFLAKE-AND-TOR.md).
 
 Credentials are optional (`socks5://user:password@host:port`, percent-encoded
 if they contain `@` or `:`). `socks` and `socks5h` are accepted as aliases. A
@@ -134,6 +139,8 @@ live A/B below saw the stall on the public network.
 
 - `router/java/src/net/i2p/router/transport/ntcp/OutboundProxy.java`: parses the setting.
   Error messages and descriptions never contain credentials.
+- `ProxyPool.java`: the list of proxies, choice per connection, Tor circuit
+  isolation. The router-managed Tor is in `transport/tor/`.
 - `ProxyHandshake.java`: non-blocking SOCKS 5 (RFC 1928/1929) and HTTP CONNECT
   exchanges. The client offers only the authentication method that is
   configured, so a proxy cannot silently skip it. Requests carry no User-Agent
@@ -168,6 +175,10 @@ python3 -m unittest discover -s tests/live -p 'test_*.py'
 ```
 
 ### Live runs on the public I2P network
+
+These runs used a single proxy. They predate the proxy list, circuit spreading
+and router-managed Tor described in
+[SNOWFLAKE-AND-TOR.md](SNOWFLAKE-AND-TOR.md).
 
 Each run started a fresh, disposable router with an empty netDb. It reseeded
 through the proxy and was then sampled every 15 seconds. `UDP enable` and
@@ -243,8 +254,10 @@ python3 tests/live/run_live.py --java-home /path/to/jdk-17 --runtime /tmp/i2p-pr
   --duration 420 --mode ntcp2-proxy --proxy socks5://127.0.0.1:18050 --skip-build
 ```
 
-**Not tested:** a pluggable transport (no Snowflake, WebTunnel or obfs4 client
-was installed; plain Tor was used), and any real national censorship system.
+**Not tested in these runs:** a pluggable transport (no Snowflake, WebTunnel or
+obfs4 client was installed; plain Tor was used), and any real national
+censorship system. A later run through Snowflake, with Tor started by the
+router, is in [SNOWFLAKE-AND-TOR.md](SNOWFLAKE-AND-TOR.md#live-run-on-the-public-i2p-network).
 
 ## Possible next steps
 
@@ -253,10 +266,11 @@ this change:
 
 1. A console field on the network configuration page, instead of the advanced
    configuration page.
-2. Launching Tor pluggable transports directly (Tor's PT 1.0 managed-proxy
-   protocol), so a Snowflake or WebTunnel client can be bundled without Tor.
+2. ~~Running pluggable transports for the user.~~ Done: the router starts Tor
+   with Snowflake, WebTunnel, obfs4 or meek bridges (`i2np.ntcp.proxy=snowflake`).
+   Still open: bundling `tor` and the transport clients with I2P.
 3. Volunteer I2P bridges: unlisted routers reachable through a pluggable
    transport and handed out like Tor bridges. This avoids exits entirely, but
    needs bridge distribution infrastructure.
-4. Per-connection SOCKS credentials, so Tor spreads connections across circuits
-   (`IsolateSOCKSAuth`) rather than sharing them.
+4. ~~Per-connection SOCKS credentials for Tor circuit isolation.~~ Done:
+   `i2np.ntcp.proxy.circuits`, default 8.

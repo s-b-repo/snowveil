@@ -437,7 +437,9 @@ class EventPumper implements Runnable {
                 if (read) {
                     processRead(key);
                 }
-                if (write) {
+                // The read may have closed the connection, as when a peer or a
+                // proxy exit closes right away; there is nothing left to write.
+                if (write && key.isValid()) {
                     processWrite(key);
                 }
                 //if (!(accept || connect || read || write)) {
@@ -1025,7 +1027,8 @@ class EventPumper implements Runnable {
                     InetSocketAddress saddr;
                     if (proxied) {
                         // the proxy is asked for the peer's address after connecting
-                        saddr = _transport.getProxyAddress();
+                        ProxyPool.Endpoint endpoint = con.getProxyEndpoint();
+                        saddr = endpoint != null ? endpoint.getAddress() : null;
                         if (saddr == null)
                             throw new IOException("NTCP proxy is not available");
                     } else {
@@ -1091,6 +1094,9 @@ class EventPumper implements Runnable {
         try {
             if (handshake.read(con.getChannel())) {
                 con.proxyHandshakeComplete();
+                ProxyPool.Endpoint endpoint = con.getProxyEndpoint();
+                if (endpoint != null)
+                    endpoint.connected(con.getTimeSinceCreated(_context.clock().now()));
                 _context.statManager().addRateData("ntcp.proxyConnectSuccessful", 1);
                 con.outboundConnected();
                 _context.statManager().addRateData("ntcp.connectSuccessful", 1);
@@ -1114,6 +1120,14 @@ class EventPumper implements Runnable {
     private void proxyFailed(NTCPConnection con, IOException ioe) {
         boolean targetFailed = ioe instanceof ProxyHandshake.ProxyException &&
                                ((ProxyHandshake.ProxyException) ioe).isTargetUnreachable();
+        ProxyPool.Endpoint endpoint = con.getProxyEndpoint();
+        if (endpoint != null) {
+            // Other proxies take over while this one backs off
+            if (targetFailed)
+                endpoint.responded();
+            else
+                endpoint.failed();
+        }
         if (targetFailed) {
             _context.statManager().addRateData("ntcp.proxyTargetUnreachable", 1);
             if (_log.shouldInfo())
@@ -1126,10 +1140,12 @@ class EventPumper implements Runnable {
             long now = _context.clock().now();
             if (now - _lastProxyError > PROXY_ERROR_INTERVAL) {
                 _lastProxyError = now;
-                _log.error("NTCP outbound proxy failed (" + ioe.getMessage() +
-                           "). Peers cannot be reached while it fails; check that the proxy is running.");
+                _log.error("NTCP outbound proxy " + (endpoint != null ? endpoint + " " : "") +
+                           "failed (" + ioe.getMessage() +
+                           "). Peers cannot be reached through it while it fails; check that it is running.");
             } else if (_log.shouldInfo()) {
-                _log.info("NTCP outbound proxy failure: " + ioe.getMessage());
+                _log.info("NTCP outbound proxy failure" + (endpoint != null ? " (" + endpoint + ')' : "") +
+                          ": " + ioe.getMessage());
             }
         }
         // Destroys the handshake state. The reason is enough: a stack trace from this

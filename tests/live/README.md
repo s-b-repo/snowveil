@@ -3,7 +3,7 @@
 Build and run the unit suite first with a compatible JDK:
 
 ```sh
-env JAVA_HOME=/path/to/jdk-17 ./gradlew --offline --no-daemon :router:test test :router:jar :apps:streaming:jar
+env JAVA_HOME=/path/to/jdk-17 ./gradlew --offline --no-daemon :router:test test :router:jar :apps:ministreaming:jar :apps:streaming:jar
 ```
 
 Launch an isolated, finite router on a Linux host with internet access:

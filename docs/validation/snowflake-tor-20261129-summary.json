@@ -1,0 +1,65 @@
+{
+  "run": "snowflake-1",
+  "date": "2026-11-29",
+  "setting": {
+    "i2np.ntcp.proxy": "snowflake",
+    "i2p.tor.pt.snowflake": "snowflake-client 2.15.4 (built from the Tor Project's source)"
+  },
+  "tor": "0.4.9.14 (Debian package), started by the router; first start, empty Tor cache",
+  "bridges": "built-in Snowflake lines from the Tor Project's moat API, 2026-11-29",
+  "routerJarSha256": "b692c66ec84411abbecb78764fd4db8e28064cf15f1eb88ba3c6edf7bf7371eb",
+  "routerJarNote": "build before the cancelled-key write guard and the Tor IP-address notice filter",
+  "passed": true,
+  "failures": [],
+  "checks": {
+    "artifactHashesRecorded": true,
+    "artifactHashesMatch": true,
+    "processExitedSuccessfully": true,
+    "durationCompleted": true,
+    "shutdownCompleted": true,
+    "successfulRoundtrips": true,
+    "twoHopTunnelsBothDirections": true,
+    "proxyNoDirectPeerSockets": true,
+    "proxyEveryConnectionProxied": true,
+    "proxyNoUdpTransport": true,
+    "proxyNoPublishedAddress": true,
+    "proxyConnectionsSucceeded": true,
+    "proxyFirewalledAtStartup": true,
+    "externalWatchNoDirectSockets": true
+  },
+  "torConnectedSecondsAfterLaunch": 80,
+  "reseedRouterInfos": 122,
+  "durationSeconds": 1500,
+  "connectSuccessful": 69,
+  "proxyConnectSuccessful": 69,
+  "proxyFailed": 0,
+  "proxyTargetUnreachable": 1,
+  "maxProxiedConnections": 16,
+  "externalSocketWatch": {
+    "samples": 4456,
+    "errors": 0,
+    "directTcpPeers": 0,
+    "i2pPortUdpBound": false
+  },
+  "externalSocketWatchLoopbackPeers": "only the router-managed Tor SOCKS port",
+  "firstFirewalledSecond": 15,
+  "summary": {
+    "samples": 101,
+    "maxKnownRouters": 324,
+    "maxActivePeers": 14,
+    "firstBothTwoHopTunnelSeconds": 405,
+    "samplesWithBothTwoHopTunnels": 74,
+    "exploratoryBuildSuccesses": 32,
+    "exploratoryBuildRejections": 2,
+    "exploratoryBuildTimeouts": 22,
+    "tunnelRoundtripSuccesses": 159,
+    "averageTunnelRoundtripMs": 1233.4654541015625,
+    "inboundBytes": 1062584,
+    "outboundBytes": 1323230
+  },
+  "logNoiseFixedAfterThisRun": {
+    "cancelledKeyStackTraces": 20,
+    "torIpAddressNotices": 31
+  },
+  "torAndSnowflakeProcessesAfterShutdown": 0
+}

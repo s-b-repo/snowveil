@@ -91,6 +91,8 @@ public class NTCPConnection implements Closeable {
     private volatile ProxyHandshake _proxyHandshake;
     /** outbound through a proxy; set before the connection is registered, never cleared */
     private volatile boolean _isProxied;
+    /** the proxy used, or null; set before the connection is registered, never cleared */
+    private volatile ProxyPool.Endpoint _proxyEndpoint;
     private long _clockSkew; // in seconds
     /**
      * pending unprepared OutNetMessage instances
@@ -293,12 +295,21 @@ public class NTCPConnection implements Closeable {
      *  before the NTCP2 handshake starts.
      *  Must be called before the connection is registered with the EventPumper.
      *
+     *  @param endpoint the proxy to connect to
+     *  @param handshake the exchange asking that proxy to connect to the peer
      *  @since 0.9.72
      */
-    void setProxyHandshake(ProxyHandshake handshake) {
+    void setProxy(ProxyPool.Endpoint endpoint, ProxyHandshake handshake) {
+        _proxyEndpoint = endpoint;
         _proxyHandshake = handshake;
         _isProxied = true;
     }
+
+    /**
+     *  @return the proxy this outbound connection goes through, or null
+     *  @since 0.9.72
+     */
+    ProxyPool.Endpoint getProxyEndpoint() { return _proxyEndpoint; }
 
     /**
      *  @return the proxy exchange still in progress, or null

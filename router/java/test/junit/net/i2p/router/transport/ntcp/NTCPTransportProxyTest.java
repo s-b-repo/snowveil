@@ -36,7 +36,7 @@ public class NTCPTransportProxyTest {
         set(NTCPTransport.class, "_log", mock(Log.class));
         set(TransportImpl.class, "_context", context);
         set(NTCPTransport.class, "_proxyRequired", true);
-        set(NTCPTransport.class, "_proxy", OutboundProxy.parse("socks5://127.0.0.1:9050"));
+        set(NTCPTransport.class, "_proxyPool", ProxyPool.parse("socks5://127.0.0.1:9050", 8, null, new java.util.Random(1)));
         doReturn(TransportUtil.IPv6Config.IPV6_ENABLED).when(transport).getIPv6Config();
     }
 
@@ -61,9 +61,17 @@ public class NTCPTransportProxyTest {
 
     @Test
     public void invalidProxySettingFailsClosed() throws Exception {
-        set(NTCPTransport.class, "_proxy", null);
+        set(NTCPTransport.class, "_proxyPool", null);
         doReturn(true).when(transport).isAlive();
         assertNull("no bid, so no direct connection", transport.bid(mock(RouterInfo.class), 100));
+    }
+
+    @Test
+    public void noBidWhileTheRouterManagedTorBootstraps() throws Exception {
+        net.i2p.router.transport.tor.ManagedTor tor = mock(net.i2p.router.transport.tor.ManagedTor.class);
+        set(NTCPTransport.class, "_proxyPool", ProxyPool.parse("snowflake", 8, tor, new java.util.Random(1)));
+        doReturn(true).when(transport).isAlive();
+        assertNull("Tor not ready: no bid", transport.bid(mock(RouterInfo.class), 100));
     }
 
     @Test

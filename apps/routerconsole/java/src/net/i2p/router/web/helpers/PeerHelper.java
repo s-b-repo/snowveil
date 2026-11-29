@@ -23,6 +23,7 @@ import net.i2p.router.transport.TransportManager;
 import net.i2p.router.transport.TransportUtil;
 import net.i2p.router.transport.ntcp.NTCPConnection;
 import net.i2p.router.transport.ntcp.NTCPTransport;
+import net.i2p.router.transport.ntcp.ProxyPool;
 import net.i2p.router.transport.udp.PeerState;
 import net.i2p.router.transport.udp.UDPTransport;
 import net.i2p.router.web.HelperBase;
@@ -424,6 +425,37 @@ public class PeerHelper extends HelperBase {
     /// begin NTCP
 
     /**
+     *  The outbound proxies NTCP2 is restricted to, and how each is doing.
+     *  @since 0.9.72
+     */
+    private void renderProxyStatus(NTCPTransport nt, StringBuilder buf) {
+        ProxyPool pool = nt.getProxyPool();
+        buf.append("<p id=\"ntcpproxy\" class=\"infohelp\"><b>")
+           .append(_t("Peer connections go only through")).append(":</b><br>\n");
+        if (pool == null) {
+            buf.append(_t("Invalid {0} setting; no peers can be reached until it is corrected.",
+                          NTCPTransport.PROP_PROXY))
+               .append("</p>\n");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (ProxyPool.Endpoint e : pool.getEndpoints()) {
+            buf.append(DataHelper.escapeHTML(e.getDescription())).append(": ")
+               .append(DataHelper.escapeHTML(e.getStatus(now))).append("<br>\n");
+        }
+        boolean tor = false;
+        for (ProxyPool.Endpoint e : pool.getEndpoints()) {
+            if (e.isTor() && e.getUser() == null)
+                tor = true;
+        }
+        if (tor && pool.getCircuits() > 0)
+            buf.append(_t("Through Tor, peers are spread over {0} circuits with different exits.",
+                          pool.getCircuits()))
+               .append("<br>\n");
+        buf.append(_t("Inbound connections, SSU2 and UPnP are disabled.")).append("</p>\n");
+    }
+
+    /**
      *  @since 0.9.31 moved from NTCPTransport
      */
     private void render(NTCPTransport nt, Writer out, String urlBase, int sortFlags) throws IOException {
@@ -452,8 +484,10 @@ public class PeerHelper extends HelperBase {
         if (isAdvanced()) {
             buf.append(". ").append(_t("Status")).append(": ").append(nt.getReachabilityStatus().toLocalizedStatusString(_context));
         }
-        buf.append(".</h3>\n" +
-                   "<div class=\"widescroll\"><table id=\"ntcpconnections\">\n" +
+        buf.append(".</h3>\n");
+        if (nt.isProxyRequired())
+            renderProxyStatus(nt, buf);
+        buf.append("<div class=\"widescroll\"><table id=\"ntcpconnections\">\n" +
                    "<tr><th><a href=\"#def.peer\">").append(_t("Peer")).append("</a></th>" +
                    "<th><a href=\"#def.dir\" title=\"").append(_t("Direction/Introduction"))
                    .append("\">").append(_t("Dir")).append("</a></th>" +

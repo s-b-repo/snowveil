@@ -29,7 +29,9 @@ import net.i2p.data.router.RouterInfo;
 import net.i2p.router.RouterClock;
 import net.i2p.router.RouterContext;
 import net.i2p.router.transport.ntcp.NTCPTransport;
-import net.i2p.router.transport.ntcp.OutboundProxy;
+import net.i2p.router.transport.ntcp.ProxyPool;
+import net.i2p.router.transport.tor.ManagedTor;
+import net.i2p.router.transport.tor.TorManager;
 import net.i2p.router.util.EventLog;
 import net.i2p.util.EepGet;
 import net.i2p.util.FileUtil;
@@ -62,6 +64,8 @@ public class Reseeder {
     // Reject unreasonably big files, because we download into a ByteArrayOutputStream.
     private static final long MAX_RESEED_RESPONSE_SIZE = 2 * 1024 * 1024;
     private static final long MAX_SU3_RESPONSE_SIZE = 1024 * 1024;
+    /** a first Snowflake bootstrap can take several minutes */
+    private static final long TOR_WAIT = 5*60*1000;
     /** limit to spend on a single host, to avoid getting stuck on one that is seriously overloaded */
     private static final int MAX_TIME_PER_HOST = 7 * 60 * 1000;
     private static final long MAX_FILE_AGE = 30*24*60*60*1000L;
@@ -285,6 +289,8 @@ public class Reseeder {
         private final String _proxyUser, _proxyPassword, _sproxyUser, _sproxyPassword;
         /** an NTCP2 outbound proxy is configured, so never fetch directly */
         private final boolean _directForbidden;
+        /** reseeding goes through this router-managed Tor, so wait for it to connect; or null */
+        private final ManagedTor _waitForTor;
         private SSLEepGet.SSLState _sslState;
         private int _gotDate;
         private long _attemptStarted;
@@ -357,31 +363,38 @@ public class Reseeder {
             // is configured, so reseed servers and the local network never see a
             // direct request. Without a usable proxy, reseeding fails closed.
             _directForbidden = NTCPTransport.isProxyConfigured(_context);
+            ManagedTor waitForTor = null;
             if (_directForbidden) {
-                OutboundProxy ntcp = null;
+                ProxyPool pool = null;
                 try {
-                    ntcp = OutboundProxy.parse(_context.getProperty(NTCPTransport.PROP_PROXY));
+                    pool = ProxyPool.createFor(_context, _context.getProperty(NTCPTransport.PROP_PROXY));
                 } catch (IllegalArgumentException iae) {}
-                if (ntcp != null) {
+                if (pool != null) {
+                    // The first proxy listed, as the most trusted; through Tor, on a circuit of its own
+                    ProxyPool.Endpoint ntcp = pool.getPreferred();
+                    String[] isolation = pool.isolation(ntcp, "reseed");
+                    String user = isolation != null ? isolation[0] : ntcp.getUser();
+                    String password = isolation != null ? isolation[1] : ntcp.getPassword();
                     if (!shouldProxySSL) {
-                        sproxyType = ntcp.getType() == OutboundProxy.Type.SOCKS5 ? SSLEepGet.ProxyType.SOCKS5
-                                                                               : SSLEepGet.ProxyType.HTTP;
+                        sproxyType = ntcp.isHTTP() ? SSLEepGet.ProxyType.HTTP : SSLEepGet.ProxyType.SOCKS5;
                         sproxyHost = ntcp.getHost();
                         sproxyPort = ntcp.getPort();
-                        sproxyUser = ntcp.getUser();
-                        sproxyPassword = ntcp.getPassword();
+                        sproxyUser = user;
+                        sproxyPassword = password;
                         shouldProxySSL = true;
+                        waitForTor = ntcp.getManagedTor();
                     }
                     // EepGet sends plain HTTP requests only to an HTTP proxy
-                    if (!shouldProxyHTTP && ntcp.getType() == OutboundProxy.Type.HTTP) {
+                    if (!shouldProxyHTTP && ntcp.isHTTP()) {
                         proxyHost = ntcp.getHost();
                         proxyPort = ntcp.getPort();
-                        proxyUser = ntcp.getUser();
-                        proxyPassword = ntcp.getPassword();
+                        proxyUser = user;
+                        proxyPassword = password;
                         shouldProxyHTTP = true;
                     }
                 }
             }
+            _waitForTor = waitForTor;
             _proxyHost = proxyHost;
             _proxyPort = proxyPort;
             _proxyUser = proxyUser;
@@ -393,6 +406,33 @@ public class Reseeder {
             _sproxyPassword = sproxyPassword;
             _shouldProxySSL = shouldProxySSL;
             _sproxyType = _shouldProxySSL ? sproxyType : SSLEepGet.ProxyType.NONE;
+        }
+
+        /**
+         *  When reseeding goes through a router-managed Tor, wait for it to
+         *  connect: on first use, a Snowflake bootstrap can take minutes.
+         *
+         *  @return false if Tor did not connect in time
+         *  @since 0.9.72
+         */
+        private boolean awaitTor() {
+            if (_waitForTor == null || _waitForTor.isReady())
+                return true;
+            _checker.setStatus(_t("Waiting for Tor to connect"));
+            System.out.println("Reseed waiting for " + _waitForTor.getDescription() + " to connect");
+            TorManager.startIfConfigured(_context);
+            boolean ready = false;
+            try {
+                ready = _waitForTor.awaitReady(TOR_WAIT);
+            } catch (InterruptedException ie) {}
+            if (ready)
+                return true;
+            String status = _waitForTor.getStatus();
+            _log.error("Not reseeding: " + _waitForTor.getDescription() + " is not connected (" + status + ')');
+            _checker.setError(_t("Reseed failed.") + ' ' + _t("Tor is not connected") + ": " +
+                              DataHelper.escapeHTML(status));
+            _checker.setStatus("");
+            return false;
         }
 
         /**
@@ -437,6 +477,10 @@ public class Reseeder {
         private void run2() {
             _isRunning = true;
             _checker.setError("");
+            if (!awaitTor()) {
+                _isRunning = false;
+                return;
+            }
             _checker.setStatus(_t("Reseeding"));
             System.out.println("Reseed start");
             int total;

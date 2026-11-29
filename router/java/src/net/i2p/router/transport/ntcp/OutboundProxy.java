@@ -143,9 +143,20 @@ public final class OutboundProxy {
      *  @param port the peer's port
      */
     ProxyHandshake newHandshake(byte[] ip, int port) {
+        return newHandshake(ip, port, _user, _password);
+    }
+
+    /**
+     *  @param ip the peer's 4 or 16 byte IP address
+     *  @param port the peer's port
+     *  @param user overrides the configured user name, such as for Tor circuit isolation; may be null
+     *  @param password overrides the configured password; may be null
+     *  @since 0.9.72
+     */
+    ProxyHandshake newHandshake(byte[] ip, int port, String user, String password) {
         if (_type == Type.SOCKS5)
-            return new ProxyHandshake.SOCKS5(ip, port, _user, _password);
-        return new ProxyHandshake.HTTPConnect(ip, port, _user, _password);
+            return new ProxyHandshake.SOCKS5(ip, port, user, password);
+        return new ProxyHandshake.HTTPConnect(ip, port, user, password);
     }
 
     public Type getType() { return _type; }
