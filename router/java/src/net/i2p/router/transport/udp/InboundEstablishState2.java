@@ -780,7 +780,7 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
         if (token != _token) {
             // most likely a retransmitted session request with the old invalid token
             // TODO should we retransmit retry in this case?
-            throw new GeneralSecurityException("Token mismatch: expected: " + _token + " got: " + token);
+            throw new GeneralSecurityException("SSU2 token mismatch");
         }
         _handshakeState.start();
         int overhead = LONG_HEADER_SIZE + KEY_LEN + MAC_LEN;

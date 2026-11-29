@@ -885,9 +885,7 @@ class IntroductionManager {
         try {
             UDPPacket packet = _builder2.buildRelayResponse(data, bob);
             if (_log.shouldInfo())
-                _log.info("Send relay response " + rcode + " as charlie " + " nonce " + nonce + " to bob " + bob +
-                          " with token " + token +
-                          " for alice " + Addresses.toString(testIP, testPort) + ' ' + aliceRI);
+                _log.info("Sending SSU2 relay response with status " + rcode);
             _transport.send(packet);
             bob.setLastSendTime(now);
         } catch (IOException ioe) {
@@ -896,7 +894,7 @@ class IntroductionManager {
         if (rcode == SSU2Util.RELAY_ACCEPT) {
             // send hole punch with the same data we sent to Bob
             if (_log.shouldDebug())
-                _log.debug("Send hole punch to " + Addresses.toString(testIP, testPort));
+                _log.debug("Sending SSU2 hole punch");
             long sendId = (nonce << 32) | nonce;
             long rcvId = ~sendId;
             // version doesn't really matter here, just use 2

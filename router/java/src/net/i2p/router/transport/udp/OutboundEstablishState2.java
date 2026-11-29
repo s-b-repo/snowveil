@@ -602,7 +602,7 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
             if (token != _token) {
                 if (_currentState == OutboundState.OB_STATE_REQUEST_SENT_NEW_TOKEN) {
                     // we already got a retry with a different token
-                    throw new GeneralSecurityException("Token mismatch: expected: " + _token + " got: " + token);
+                    throw new GeneralSecurityException("SSU2 token mismatch");
                 }
                 _token = token;
             }
