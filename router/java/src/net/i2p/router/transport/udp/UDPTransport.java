@@ -541,8 +541,10 @@ public class UDPTransport extends TransportImpl {
             // should we remove?
             _endpoints.remove(endpoint);
         }
-        if (_establisher != null)
-            _establisher.shutdown();
+        synchronized (_rebuildLock) {
+            if (_establisher != null)
+                _establisher.shutdown();
+        }
         _inboundFragments.shutdown();
         //if (_flooder != null)
         //    _flooder.shutdown();
@@ -842,7 +844,10 @@ public class UDPTransport extends TransportImpl {
                 setReachabilityStatus(Status.REJECT_UNSOLICITED);
         }
         // must be after pusher and setting external addresses
-        _establisher.startup();
+        // Restore tokens against the same endpoints throughout the cache load.
+        synchronized (_rebuildLock) {
+            _establisher.startup();
+        }
         _handler.startup();
         rebuildExternalAddress(false, v6only);
     }
@@ -867,8 +872,10 @@ public class UDPTransport extends TransportImpl {
         if (_pusher != null)
             _pusher.shutdown();
         _fragments.shutdown();
-        if (_establisher != null)
-            _establisher.shutdown();
+        synchronized (_rebuildLock) {
+            if (_establisher != null)
+                _establisher.shutdown();
+        }
         _inboundFragments.shutdown();
         _expireEvent.setIsAlive(false);
         _testEvent.setIsAlive(false);
@@ -1578,13 +1585,6 @@ public class UDPTransport extends TransportImpl {
                                                                                             (isIPv6 ? '6' : '4') +
                                                                                             " port " + ourPort);
                             }
-
-                                // flush SSU2 tokens
-                                if (ourPort != externalListenPort) {
-                                    _establisher.portChanged();
-                                } else if (externalListenHost != null && !Arrays.equals(ourIP, externalListenHost)) {
-                                    _establisher.ipChanged(isIPv6);
-                                }
 
                             if (_log.shouldLog(Log.WARN))
                                 _log.warn("Updating external IPv" + (isIPv6 ? '6' : '4') + " address");
@@ -3192,19 +3192,32 @@ public class UDPTransport extends TransportImpl {
      *
      *  Side effect: Sets our MTU
      *
-     *  Caller must sync on _rebuildLock
-     *
      *  @since 0.9.18
      */
     private void replaceCurrentExternalAddress(RouterAddress ra, boolean isIPv6) {
-        if (isIPv6)
-            _currentOurV6Address = ra;
-        else
-            _currentOurV4Address = ra;
+        synchronized (_rebuildLock) {
+            RouterAddress old = isIPv6 ? _currentOurV6Address : _currentOurV4Address;
+            if (isIPv6)
+                _currentOurV6Address = ra;
+            else
+                _currentOurV4Address = ra;
+            if (_establisher != null && !sameExternalEndpoint(old, ra))
+                _establisher.externalEndpointChanged(isIPv6);
+        }
         try {
             InetAddress ia = InetAddress.getByName(ra.getHost());
             setMTU(ia);
         } catch (UnknownHostException uhe) {}
+    }
+
+    private static boolean sameExternalEndpoint(RouterAddress old, RouterAddress current) {
+        if (old == null || old.getPort() != current.getPort())
+            return false;
+        if (current.getHost().equals(old.getHost()))
+            return true;
+        // Equivalent numeric IPv6 spellings also describe the same endpoint.
+        byte[] ip = current.getIP();
+        return ip != null && Arrays.equals(ip, old.getIP());
     }
 
     /**

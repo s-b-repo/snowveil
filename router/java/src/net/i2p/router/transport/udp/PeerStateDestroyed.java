@@ -298,7 +298,7 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
 
     public void gotToken(long token, long expires) {
         if (_log.shouldDebug())
-            _log.debug("Got TOKEN: " + token + " expires " + DataHelper.formatTime(expires) + " on " + this);
+            _log.debug("Received SSU2 reconnect token");
         _transport.getEstablisher().addOutboundToken(_remoteHostId, token, expires);
         // do NOT send an ACK for this, as it is likely to be in with the termination ack.
         // gotTermination() will request ack if necessary

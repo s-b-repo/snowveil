@@ -780,7 +780,7 @@ public class PeerState2 extends PeerState implements SSU2Payload.PayloadCallback
 
     public void gotToken(long token, long expires) {
         if (_log.shouldInfo())
-            _log.info("Got TOKEN block: " + token + " expires " + DataHelper.formatTime(expires) + " on " + this);
+            _log.info("Received SSU2 reconnect token");
         _transport.getEstablisher().addOutboundToken(_remoteHostId, token, expires);
     }
 

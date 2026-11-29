@@ -169,7 +169,7 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
                     (ENFORCE_TOKEN && !_transport.getEstablisher().isInboundTokenValid(_remoteHostId, token)))) {
             // i2pd thru 0.9.55 ignores zero token + termination in retry
             if (_log.shouldInfo())
-                _log.info("Invalid token " + token + " in session request from: " + _aliceSocketAddress);
+                _log.info("Invalid token in SSU2 Session Request");
             if (token == 0)
                 throw new GeneralSecurityException("Zero token in session request from: " + _aliceSocketAddress);
             _currentState = InboundState.IB_STATE_REQUEST_BAD_TOKEN_RECEIVED;
@@ -572,7 +572,7 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
 
     public void gotToken(long token, long expires) {
         if (_log.shouldDebug())
-            _log.debug("Got token: " + token + " expires " + DataHelper.formatTime(expires) + " on " + this);
+            _log.debug("Received SSU2 reconnect token");
         if (_receivedConfirmedIdentity == null)
             throw new IllegalStateException("RI must be first");
         _transport.getEstablisher().addOutboundToken(_remoteHostId, token, expires);
@@ -1178,7 +1178,6 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
         buf.append(" lifetime: ").append(DataHelper.formatDuration(getLifetime()));
         buf.append(" Rcv ID: ").append(_rcvConnID);
         buf.append(" Send ID: ").append(_sendConnID);
-        buf.append(" Token: ").append(_token);
         if (_sentRelayTag > 0)
             buf.append(" RelayTag: ").append(_sentRelayTag);
         buf.append(' ').append(_currentState);

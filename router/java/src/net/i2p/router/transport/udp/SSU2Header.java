@@ -3,7 +3,6 @@ package net.i2p.router.transport.udp;
 import java.net.DatagramPacket;
 
 import net.i2p.crypto.ChaCha20;
-import net.i2p.data.Base64;
 import net.i2p.data.DataHelper;
 import static net.i2p.router.transport.udp.SSU2Util.*;
 
@@ -191,12 +190,12 @@ final class SSU2Header {
             if (data.length >= SESSION_HEADER_SIZE) {
                 return "Handshake header destID " + getDestConnID() + " pkt num " + getPacketNumber() + " type " + getType() +
                        " version " + getVersion() + " netID " + getNetID() +
-                       " srcID " + getSrcConnID() + " token " + getToken() + " key " + Base64.encode(getEphemeralKey());
+                       " srcID " + getSrcConnID();
             }
             if (data.length >= LONG_HEADER_SIZE) {
                 return "Long header destID " + getDestConnID() + " pkt num " + getPacketNumber() + " type " + getType() +
                        " version " + getVersion() + " netID " + getNetID() +
-                       " srcID " + getSrcConnID() + " token " + getToken();
+                       " srcID " + getSrcConnID();
             }
             return "Short header destID " + getDestConnID() + " pkt num " + getPacketNumber() + " type " + getType() +
                    " flags " + getShortHeaderFlags();

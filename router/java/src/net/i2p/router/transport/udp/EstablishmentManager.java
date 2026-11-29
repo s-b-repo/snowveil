@@ -851,7 +851,7 @@ class EstablishmentManager {
         }
         notifyActivity();
         if (_log.shouldLog(Log.DEBUG))
-            _log.debug("Receive retry with token " + state.getToken() + " from: " + state);
+            _log.debug("Received SSU2 Retry");
     }
 
     /**
@@ -2304,44 +2304,24 @@ class EstablishmentManager {
         return tok.getToken();
     }
 
-    /**
-     *  Remove our tokens for this length
-     *
-     *  @since 0.9.54
-     */
-    public void ipChanged(boolean isIPv6) {
-        if (_log.shouldWarn())
-            _log.warn("IP changed, ipv6? " + isIPv6);
+    /** Drop tokens bound to the previous local IP or port of this family. */
+    void externalEndpointChanged(boolean isIPv6) {
         int len = isIPv6 ? 16 : 4;
         // expire while we're at it
         long now = _context.clock().now();
         synchronized(_outboundTokens) {
             for (Iterator<Map.Entry<RemoteHostId, Token>> iter = _outboundTokens.entrySet().iterator(); iter.hasNext(); ) {
                 Map.Entry<RemoteHostId, Token> e = iter.next();
-                if (e.getKey().getIP().length == len || e.getValue().expires < now)
+                if (e.getKey().getIP().length == len || e.getValue().getExpiration() < now)
                     iter.remove();
             }
         }
         synchronized(_inboundTokens) {
             for (Iterator<Map.Entry<RemoteHostId, Token>> iter = _inboundTokens.entrySet().iterator(); iter.hasNext(); ) {
                 Map.Entry<RemoteHostId, Token> e = iter.next();
-                if (e.getKey().getIP().length == len || e.getValue().expires < now)
+                if (e.getKey().getIP().length == len || e.getValue().getExpiration() < now)
                     iter.remove();
             }
-        }
-    }
-
-    /**
-     *  Remove all tokens
-     *
-     *  @since 0.9.54
-     */
-    public void portChanged() {
-        synchronized(_outboundTokens) {
-            _outboundTokens.clear();
-        }
-        synchronized(_inboundTokens) {
-            _inboundTokens.clear();
         }
     }
 
@@ -2396,18 +2376,18 @@ class EstablishmentManager {
         Token tok = new Token(token, expires, now);
         synchronized(_inboundTokens) {
             Token old = _inboundTokens.put(peer, tok);
-            if (old != null && old.getExpiration() > expires - 2*60*1000) {
+            if (old != null && old.getExpiration() > now && old.getExpiration() > expires - 2*60*1000) {
                 // reuse for the case where we're retransmitting terminations
                 // and it expires no sooner than 2 minutes earlier
                 if (_log.shouldDebug())
-                    _log.debug("Resend inbound " + old + " for " + peer);
+                    _log.debug("Reused inbound SSU2 token");
                 // put it back
                 _inboundTokens.put(peer, old);
                 return old;
             }
         }
         if (_log.shouldDebug())
-            _log.debug("Add inbound " + tok + " for " + peer);
+            _log.debug("Added inbound SSU2 token");
         return tok;
     }
 
@@ -2431,7 +2411,7 @@ class EstablishmentManager {
         }
         boolean rv = tok.getExpiration() >= _context.clock().now();
         if (rv && _log.shouldDebug())
-            _log.debug("Used inbound " + tok + " for " + peer);
+            _log.debug("Consumed inbound SSU2 token");
         return rv;
     }
 
@@ -2457,8 +2437,19 @@ class EstablishmentManager {
         public long getWhenAdded() { return (added & 0xFFFFFFFFL) << 10; }
         /** @since 0.9.57 */
         public String toString() {
-            return "Token " + token + " added " + DataHelper.formatTime(getWhenAdded()) + " expires " + DataHelper.formatTime(getExpiration());
+            return "Token added " + DataHelper.formatTime(getWhenAdded()) + " expires " + DataHelper.formatTime(getExpiration());
         }
+    }
+
+    /** Cache format v2 binds tokens to the stored external IP and port as one endpoint. */
+    private String tokenEndpointHeader(boolean ipv6) {
+        RouterAddress addr = _transport.getCurrentExternalAddress(ipv6);
+        if (addr == null || addr.getPort() == 0)
+            return null;
+        byte[] ip = addr.getIP();
+        if (ip == null || ip.length != (ipv6 ? 16 : 4))
+            return null;
+        return (ipv6 ? "6e " : "4e ") + Addresses.toString(ip) + ' ' + addr.getPort();
     }
 
     /**
@@ -2467,8 +2458,8 @@ class EstablishmentManager {
      *  Format:
      *
      *<pre>
-     *  4 ourIPv4addr ourIPv4port
-     *  6 ourIPv6addr ourIPv6port
+     *  4e ourIPv4addr ourIPv4port
+     *  6e ourIPv6addr ourIPv6port
      *  I addr port token exp
      *  O addr port token exp
      *</pre>
@@ -2477,22 +2468,8 @@ class EstablishmentManager {
      */
     private void loadTokens() {
         File f = new File(_context.getConfigDir(), TOKEN_FILE);
-        String ourV4Port = Integer.toString(_transport.getExternalPort(false));
-        String ourV6Port = Integer.toString(_transport.getExternalPort(true));
-        String ourV4Addr;
-        RouterAddress addr = _transport.getCurrentExternalAddress(false);
-        if (addr != null)
-            ourV4Addr = addr.getHost();
-        else
-            ourV4Addr = null;
-        String ourV6Addr;
-        addr = _transport.getCurrentExternalAddress(true);
-        if (addr != null)
-            ourV6Addr = addr.getHost();
-        else
-            ourV6Addr = null;
-        if (_log.shouldDebug())
-            _log.debug("Loading SSU2 tokens for " + ourV4Addr + ' ' + ourV4Port + ' ' + ourV6Addr + ' ' + ourV6Port);
+        String v4Header = tokenEndpointHeader(false);
+        String v6Header = tokenEndpointHeader(true);
         InputStream in = null;
         try {
             in = new BufferedInputStream(new FileInputStream(f));
@@ -2509,25 +2486,22 @@ class EstablishmentManager {
                         String[] s = DataHelper.split(line, " ", 5);
                         if (s.length < 3)
                             continue;
-                        if (s[0].equals("4")) {
-                            v4Match = s[1].equals(ourV4Addr) && s[2].trim().equals(ourV4Port);
-                            //if (_log.shouldWarn())
-                            //    _log.warn("V4 match? " + v4Match + ' ' + line);
-                        } else if (s[0].equals("6")) {
-                            v6Match = s[1].equals(ourV6Addr) && s[2].trim().equals(ourV6Port);
-                            //if (_log.shouldWarn())
-                            //    _log.warn("V6 match? " + v6Match + ' ' + line);
+                        if (s[0].equals("4e")) {
+                            v4Match = line.trim().equals(v4Header);
+                        } else if (s[0].equals("6e")) {
+                            v6Match = line.trim().equals(v6Header);
                         } else if ((s[0].equals("I") || s[0].equals("O"))  && s.length == 5) {
-                            boolean isV6 = s[1].contains(":");
-                            if ((isV6 && !v6Match) || (!isV6 && !v4Match))
+                            if (!v4Match && !v6Match)
                                 continue;
                             try {
                                 long exp = Long.parseLong(s[4].trim());
                                 if (exp > now) {
                                     byte[] ip = Addresses.getIPOnly(s[1]);
-                                    if (ip != null) {
+                                    if (ip != null && (ip.length == 4 ? v4Match : v6Match)) {
                                         int port = Integer.parseInt(s[2]);
                                         long tok = Long.parseLong(s[3]);
+                                        if (port <= 0 || port > 65535 || tok == 0)
+                                            continue;
                                         RemoteHostId id = new RemoteHostId(ip, port);
                                         Token token = new Token(tok, exp, now);
                                         if (s[0].equals("I"))
@@ -2563,19 +2537,13 @@ class EstablishmentManager {
         PrintWriter out = null;
         try {
             out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(new SecureFileOutputStream(f), "ISO-8859-1")));
-            out.println("# SSU2 tokens, format: IPv4/IPv6/In/Out addr port token expiration");
-            RouterAddress addr = _transport.getCurrentExternalAddress(false);
-            if (addr != null) {
-                String us = addr.getHost();
-                if (us != null)
-                    out.println("4 " + us + ' ' + _transport.getExternalPort(false));
-            }
-            addr = _transport.getCurrentExternalAddress(true);
-            if (addr != null) {
-                String us = addr.getHost();
-                if (us != null)
-                    out.println("6 " + us + ' ' + _transport.getExternalPort(true));
-            }
+            out.println("# SSU2 tokens v2");
+            String v4Header = tokenEndpointHeader(false);
+            String v6Header = tokenEndpointHeader(true);
+            if (v4Header != null)
+                out.println(v4Header);
+            if (v6Header != null)
+                out.println(v6Header);
             long now = _context.clock().now();
             int count = 0;
             // Roughly speaking, the LHMCache will iterate oldest-first,
@@ -2594,6 +2562,8 @@ class EstablishmentManager {
                  if (exp <= now)
                      continue;
                  RemoteHostId id = e.getKey();
+                 if ((id.getIP().length == 4 ? v4Header : v6Header) == null)
+                     continue;
                  out.println("I " + Addresses.toString(id.getIP()) + ' ' + id.getPort() + ' ' + token.getToken() + ' ' + exp);
                  count++;
             }
@@ -2608,6 +2578,8 @@ class EstablishmentManager {
                  if (exp <= now)
                      continue;
                  RemoteHostId id = e.getKey();
+                 if ((id.getIP().length == 4 ? v4Header : v6Header) == null)
+                     continue;
                  out.println("O " + Addresses.toString(id.getIP()) + ' ' + id.getPort() + ' ' + token.getToken() + ' ' + exp);
                  count++;
             }
@@ -2630,8 +2602,8 @@ class EstablishmentManager {
      */
     private static class TokenComparator implements Comparator<Map.Entry<RemoteHostId, Token>> {
         public int compare(Map.Entry<RemoteHostId, Token> l, Map.Entry<RemoteHostId, Token> r) {
-             long le = l.getValue().expires;
-             long re = r.getValue().expires;
+             long le = l.getValue().getExpiration();
+             long re = r.getValue().getExpiration();
              if (le < re) return -1;
              if (le > re) return 1;
              return 0;
@@ -2657,7 +2629,7 @@ class EstablishmentManager {
                 long lifetime = _context.clock().now() - eldest.getValue().getWhenAdded();
                 _context.statManager().addRateData("udp.inboundTokenLifetime", lifetime);
                 if (_log.shouldDebug())
-                    _log.debug("Remove oldest inbound " + eldest.getValue() + " for " + eldest.getKey());
+                    _log.debug("Evicted oldest inbound SSU2 token");
             }
             return rv;
         }

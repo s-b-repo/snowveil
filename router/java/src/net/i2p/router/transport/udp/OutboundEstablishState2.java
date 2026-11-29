@@ -408,7 +408,7 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
 
     public void gotToken(long token, long expires) {
         if (_log.shouldDebug())
-            _log.debug("Got token: " + token + " expires " + DataHelper.formatTime(expires) + " on " + this);
+            _log.debug("Received SSU2 reconnect token");
         _transport.getEstablisher().addOutboundToken(_remoteHostId, token, expires);
     }
 
@@ -637,7 +637,7 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
             _currentState != OutboundState.OB_STATE_REQUEST_SENT) {
             // not fatal
             if (_log.shouldWarn())
-                _log.warn("Got out-of-order Retry with token " + token + " on: " + this);
+                _log.warn("Received out-of-order SSU2 Retry");
             // retransmit session request, rate limit
             _nextSend = Math.max(_context.clock().now(), _lastSend + 750);
             return;
@@ -653,7 +653,7 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
         //    throw new GeneralSecurityException("No Address block in Retry");
         createNewState(_routerAddress);
         if (_log.shouldDebug())
-            _log.debug("Received a retry token " + token + " on " + this);
+            _log.debug("Received SSU2 retry token");
         _currentState = OutboundState.OB_STATE_RETRY_RECEIVED;
     }
 
@@ -971,7 +971,6 @@ class OutboundEstablishState2 extends OutboundEstablishState implements SSU2Payl
                " lifetime: " + DataHelper.formatDuration(getLifetime()) +
                " Rcv ID: " + _rcvConnID +
                " Send ID: " + _sendConnID +
-               " Token: " + _token +
                ' ' + _currentState +
                (_introducers != null ? (" Introducers: " + _introducers.toString()) : "");
     }

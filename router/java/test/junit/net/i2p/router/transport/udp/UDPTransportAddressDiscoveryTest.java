@@ -45,7 +45,13 @@ public class UDPTransportAddressDiscoveryTest {
         set(transport, UDPTransport.class, "_log", log);
         set(transport, UDPTransport.class, "_ipv4Reports", new UDPTransport.AddressReports());
         set(transport, UDPTransport.class, "_rebuildLock", new Object());
-        set(transport, UDPTransport.class, "_establisher", mock(EstablishmentManager.class));
+        doReturn(64).when(transport).getMaxConnections();
+        EstablishmentManager manager = new EstablishmentManager(context, transport);
+        set(transport, UDPTransport.class, "_establisher", manager);
+        RemoteHostId peer4 = new RemoteHostId(new byte[] { 8, 8, 4, 4 }, 32001);
+        RemoteHostId peer6 = new RemoteHostId(new byte[16], 32002);
+        manager.addOutboundToken(peer4, 42, 1050000);
+        manager.addOutboundToken(peer6, 43, 1050000);
         set(transport, UDPTransport.class, "_testEvent", mock(PeerTestEvent.class));
         set(transport, UDPTransport.class, "_ssu2B64StaticIntroKey", "fixture-intro-key");
         set(transport, UDPTransport.class, "_ssu2B64StaticPubKey", "fixture-public-key");
@@ -63,6 +69,8 @@ public class UDPTransportAddressDiscoveryTest {
                                               new byte[] { 8, 6, 4, 2 }, ports[i]);
             assertEquals(expected[i], transport.getCurrentExternalAddress(false).getPort());
         }
+        assertEquals(0, manager.getOutboundToken(peer4));
+        assertEquals(43, manager.getOutboundToken(peer6));
         assertNull(transport.getCurrentAddress(false).getHost());
         assertEquals(0, transport.getCurrentAddress(false).getPort());
         for (Invocation call : mockingDetails(log).getInvocations()) {

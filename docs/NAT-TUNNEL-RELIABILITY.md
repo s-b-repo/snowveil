@@ -99,6 +99,20 @@ the protocol also describes the limitations of symmetric NAT and the use of
 the hole punch's observed source port. See the
 [SSU2 relay specification](https://www.i2p.net/en/docs/specs/ssu2/).
 
+## Reconnecting after a mapping change
+
+When the stored IPv4 or IPv6 endpoint changes, the router discards inbound
+and outbound SSU2 tokens for that family. An unexpired token on the other
+family can still start a direct Session Request, saving a Token Request and
+Retry exchange. This also applies when the router keeps its address private.
+
+The restart cache records each numeric external address together with its
+observed port. A router reloads a family's unexpired tokens only when both
+values match. An upgrade starts with an empty token cache once, because
+older cache files could record the internal port for translated mappings.
+The packet format and peer negotiation are unchanged. See the
+[SSU2 token specification](https://i2p.net/en/docs/specs/ssu2/#tokens).
+
 ## Tunnel peer selection
 
 - Distinguish the transports a peer can initiate from addresses that accept
