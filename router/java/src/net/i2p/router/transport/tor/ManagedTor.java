@@ -52,6 +52,8 @@ public class ManagedTor {
     public static final String PROP_SOCKS_PORT = "i2p.tor.socksPort";
 
     static final String DIR = "tor";
+    /** Snowveil's own transport clients, in the installation directory */
+    static final String BUNDLED_DIR = "pt";
     static final String BRIDGES_FILE = "bridges.txt";
     static final String CUSTOM_FILE = "torrc-custom";
     private static final String TORRC = "torrc";
@@ -531,8 +533,12 @@ public class ManagedTor {
     }
 
     /**
-     *  @param torDir the directory holding tor, whose PluggableTransports subdirectory
-     *                is searched first (Tor Browser layout); may be null
+     *  Search order: the configured path, Snowveil's own clients in the "pt"
+     *  folder of the installation (built from snowflake/, see
+     *  installer/pt/build-snowflake-client.sh), next to tor (Tor Browser
+     *  layout), then PATH and common locations.
+     *
+     *  @param torDir the directory holding tor; may be null
      *  @return absolute path or null
      */
     private String findPlugin(TorTransport t, File torDir) {
@@ -544,8 +550,13 @@ public class ManagedTor {
             _log.log(Log.CRIT, PROP_PT_PREFIX + t.getKeyword() + "=" + configured + " is not an executable file");
             return null;
         }
+        List<File> dirs = new ArrayList<File>(20);
+        File base = _context.getBaseDir();
+        if (base != null)
+            dirs.add(new File(base, BUNDLED_DIR));
+        dirs.addAll(searchDirectories(torDir));
         for (String name : t.getBinaryNames()) {
-            for (File dir : searchDirectories(torDir)) {
+            for (File dir : dirs) {
                 File f = new File(dir, exe(name));
                 if (f.isFile() && f.canExecute())
                     return f.getAbsolutePath();

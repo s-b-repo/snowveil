@@ -121,6 +121,24 @@ public class ManagedTorTest {
     }
 
     @Test
+    public void bundledSnowflakeClientIsFoundWithoutSettings() throws Exception {
+        fakeTor("echo '[notice] Bootstrapped 100% (done): Done'\nexec sleep 60\n");
+        File base = folder.newFolder("install");
+        File pt = new File(base, "pt");
+        assertTrue(pt.mkdirs());
+        File client = new File(pt, "snowflake-client");
+        write(client, "#!/bin/sh\nexit 0\n");
+        assertTrue(client.setExecutable(true));
+        when(context.getBaseDir()).thenReturn(base);
+        tor = new ManagedTor(context, EnumSet.of(TorTransport.SNOWFLAKE));
+        tor.start();
+        assertTrue(tor.awaitReady(15000));
+        String torrc = read(new File(configDir, "tor/torrc.seen"));
+        assertTrue("Snowveil's own client comes before any system one",
+                   torrc.contains("ClientTransportPlugin snowflake exec " + client.getAbsolutePath() + "\n"));
+    }
+
+    @Test
     public void failsClosedWhenNoRequestedTransportIsUsable() throws Exception {
         File marker = new File(folder.getRoot(), "tor-ran");
         fakeTor("touch '" + marker.getAbsolutePath() + "'\nexec sleep 60\n");

@@ -9,6 +9,8 @@
  * Bridges: Unlisted I2P bridges and bridge-only clients
    (i2np.ntcp.bridge, i2np.ntcp.bridges)
  * i2ptunnel: Tor pluggable transport over I2P (i2ptunnel.socks.torPT)
+ * Snowflake: Hardened fork of the Tor Project's client in snowflake/,
+   preferred by the router when built into the pt folder
  * NTCP2: Message 1 no longer waits for the failsafe sweep;
    no write on a key cancelled earlier in the same selector pass
  * Console: Snowveil titles, About Snowveil, proxy and bridge status

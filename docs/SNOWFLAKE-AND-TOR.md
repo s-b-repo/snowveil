@@ -17,10 +17,25 @@ four things:
 
 ## Quick start
 
-Install Tor and a Snowflake client, for example `apt install tor snowflake-client`
-on Debian or Ubuntu. If Tor Browser is installed instead, its `tor` and
-`lyrebird` are found automatically. Then add to `router.config`, or on the
-console's advanced configuration page, and restart:
+Install Tor, for example `apt install tor` on Debian or Ubuntu. If Tor Browser
+is installed instead, its `tor` is found automatically.
+
+For the Snowflake client, Snowveil carries its own: `snowflake/` is the Tor
+Project's Snowflake with 13 security and reliability fixes (see
+`snowflake/AUDIT.md`). Build it with Go and copy it into a folder named `pt`
+in the Snowveil installation directory, the one that contains `lib/`:
+
+```
+installer/pt/build-snowflake-client.sh
+mkdir -p ~/snowveil/pt && cp build/pt/snowflake-client ~/snowveil/pt/
+```
+
+The router prefers that client to any other. Without it, a system
+`snowflake-client` (`apt install snowflake-client`) or Tor Browser's `lyrebird`
+is used.
+
+Then add to `router.config`, or on the console's advanced configuration page,
+and restart:
 
 ```
 i2np.ntcp.proxy=snowflake
@@ -66,7 +81,7 @@ address and random-looking bytes.
 | `i2np.ntcp.proxy.circuits` | `8` | Tor circuits to spread peers over. `0` lets Tor put every peer on one circuit. At most 256. |
 | `i2p.tor.outproxy` | not set | `true` sends clearnet traffic from I2P's client proxies through the Tor or SOCKS proxies in `i2np.ntcp.proxy`. A keyword or `tor://host:port` names a Tor for this alone, for a router that otherwise connects to peers directly. |
 | `i2p.tor.path` | search | The `tor` executable. Default: `PATH`, common system locations, then Tor Browser. |
-| `i2p.tor.pt.<keyword>` | search | The client for one transport, such as `i2p.tor.pt.snowflake=/usr/bin/snowflake-client`. Default: next to `tor` (Tor Browser's `PluggableTransports`), then `PATH`. |
+| `i2p.tor.pt.<keyword>` | search | The client for one transport, such as `i2p.tor.pt.snowflake=/usr/bin/snowflake-client`. Default: Snowveil's own `pt` folder in the installation directory, then next to `tor` (Tor Browser's `PluggableTransports`), then `PATH`. |
 | `i2p.tor.socksPort` | free port | Loopback SOCKS port of the router's Tor. |
 
 All take effect at restart.
@@ -229,6 +244,9 @@ outproxy stays off and says so in the log.
 - `router/java/src/net/i2p/router/transport/ntcp/ProxyPool.java`: parses the
   list, picks a proxy per connection, tracks speed and failures, and derives
   circuit isolation credentials.
+- `snowflake/`: the hardened Snowflake fork, merged with its history so Tor
+  Project releases can be merged into it. `installer/pt/build-snowflake-client.sh`
+  builds its client.
 - `transport/tor/ManagedTor.java`: finds `tor` and the transport clients, writes
   the torrc, starts and supervises Tor, and parses its bootstrap progress.
 - `transport/tor/TorrcBuilder.java`, `BridgeLine.java`, `TorTransport.java`:

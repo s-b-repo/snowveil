@@ -10,6 +10,7 @@ compatible: on the network a Snowveil router looks like any other I2P router.
 | --- | --- | --- |
 | Peer connections only through a proxy you choose; never direct, no UDP, no published address | `i2np.ntcp.proxy=socks5://127.0.0.1:1080` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md) |
 | Tor started by Snowveil, reaching the Tor network through Snowflake, WebTunnel, obfs4 or meek bridges | `i2np.ntcp.proxy=snowflake` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md) |
+| Its own hardened Snowflake client: the Tor Project's Snowflake with 13 security and reliability fixes, preferred over any other client | build with `installer/pt/build-snowflake-client.sh`, copy to `pt/` | [snowflake/AUDIT.md](snowflake/AUDIT.md) |
 | Several proxies used together, fastest working one first, failing ones skipped | `i2np.ntcp.proxy=snowflake, tor://127.0.0.1:9050, socks5://127.0.0.1:10808` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#several-proxies-together) |
 | Peers spread over several Tor circuits, so no single exit sees them all | `i2np.ntcp.proxy.circuits=8` (default) | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#spreading-peers-over-tor-circuits) |
 | Clearnet and .onion traffic from the HTTP and SOCKS proxies out through Tor exits, one circuit per site | `i2p.tor.outproxy=true` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#tor-exits-for-clearnet-traffic) |
@@ -56,6 +57,9 @@ tunnel warns about this at startup.
   Windows service and the systemd unit describe themselves as Snowveil. The
   package and service IDs are still `i2p`, so existing scripts keep working.
 - **Report problems with Snowveil's additions here**, not to the I2P project.
+- **`snowflake/` is a separate program** with its own license
+  ([snowflake/LICENSE](snowflake/LICENSE)), merged with its history from the
+  Tor Project's Snowflake.
 
 ## Based on I2P
 
