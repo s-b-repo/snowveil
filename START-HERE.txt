@@ -1,9 +1,9 @@
 s-b-repo I2P 2.14.1-1
 Cumulative local release, 29 November 2026
 
-Use dist/nat-retry-20261129/ for this release. It contains the consolidated
-fork, SSU2 NAT address-change support and the bounded retry for a lost
-path challenge when a peer goes quiet after a burst.
+Use dist/nat-discovery-20261129/ for this release. It contains the consolidated
+fork, SSU2 path challenge recovery and external address discovery that can
+corroborate reports when peers disagree about a mapping.
 
   i2pinstall-linux-x86_64.jar   Fresh Linux x86_64 installation
   i2pupdate.zip                 Full manual update for an existing installation
@@ -13,7 +13,7 @@ path challenge when a peer goes quiet after a burst.
 
 For a fresh Linux installation, run Java 17 or newer.
 
-  java -jar dist/nat-retry-20261129/i2pinstall-linux-x86_64.jar -console
+  java -jar dist/nat-discovery-20261129/i2pinstall-linux-x86_64.jar -console
 
 For an existing writable installation, copy i2pupdate.zip to the I2P install
 directory and restart I2P. If running without the service wrapper, start I2P
@@ -38,6 +38,6 @@ image updates superseded by the Debian Docker build.
 
 The consolidated baseline verification is in docs/consolidation/verification.
 The cumulative release manifest records the additional SSU2 tests, a
-mixed-version packet check and the offline upgrade check. These results cover
+address-discovery comparison, mixed-version packet check and offline upgrade. These results cover
 the tested configurations. Public-network performance and behavior under
 censorship remain unmeasured.

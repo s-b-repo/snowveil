@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.LongSupplier;
 
 import net.i2p.CoreVersion;
 import net.i2p.crypto.EncType;
@@ -1073,19 +1074,9 @@ public class UDPTransport extends TransportImpl {
      *  @since IPv6
      */
     boolean isTooClose(byte[] ip) {
-        if (allowLocal())
+        if (allowLocal() || (ip.length != 4 && ip.length != 16))
             return false;
-        byte[] myip = (ip.length == 16 ? _ipv6Reports : _ipv4Reports).reportedIP;
-        if (myip == null)
-            return false;
-        if (ip.length == 4) {
-            if (DataHelper.eq(ip, 0, myip, 0, 2))
-                return true;
-        } else if (ip.length == 16) {
-            if (DataHelper.eq(ip, 0, myip, 0, 4))
-                return true;
-        }
-        return false;
+        return (ip.length == 16 ? _ipv6Reports : _ipv4Reports).matchesLocalPrefix(ip);
     }
 
     /**
@@ -1348,36 +1339,90 @@ public class UDPTransport extends TransportImpl {
         }
     }
 
-    /** One observation per family. Keep just the reporter prefix needed for diversity. */
+    /** Bounded, in-memory observations for one address family. */
     static final class AddressReports {
         private static final long MAX_AGE = 10 * 60_000L;
-        private Hash reporter;
-        private long prefix, observedAt;
-        private volatile byte[] reportedIP;
-        private int reportedPort;
+        private static final int MAX_PENDING = 4;
+        private final List<Observation> pending = new ArrayList<Observation>(MAX_PENDING);
+        private final LongSupplier clock;
+        private boolean haveConfirmedPrefix;
+        private volatile long localPrefix = -1;
+
+        AddressReports() {
+            this(() -> TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
+        }
+
+        AddressReports(LongSupplier clock) {
+            this.clock = clock;
+        }
+
+        private static final class Observation {
+            final Hash reporter;
+            final long network, observedAt;
+            final byte[] ip;
+            final int port;
+
+            Observation(Hash reporter, long network, byte[] ip, int port, long now) {
+                this.reporter = reporter;
+                this.network = network;
+                this.ip = ip.clone();
+                this.port = port;
+                observedAt = now;
+            }
+        }
+
+        private static long prefix(byte[] ip) {
+            return DataHelper.fromLong(ip, 0, ip.length == 4 ? 2 : 4);
+        }
+
+        boolean matchesLocalPrefix(byte[] ip) {
+            return prefix(ip) == localPrefix;
+        }
 
         /** Returns -1 while waiting, 0 to keep our port, or the confirmed external port. */
-        synchronized int confirmedPort(Hash from, byte[] peerIP, byte[] ourIP, int port, boolean haveUPnP, long now) {
-            if (from == null || peerIP == null || peerIP.length != ourIP.length)
+        synchronized int confirmedPort(Hash from, byte[] peerIP, byte[] ourIP, int port, boolean haveUPnP) {
+            if (from == null || ourIP == null || peerIP == null || peerIP.length != ourIP.length ||
+                (ourIP.length != 4 && ourIP.length != 16))
                 return -1;
             if (haveUPnP || ourIP.length == 16)
                 port = 0;
-            long network = DataHelper.fromLong(peerIP, 0, peerIP.length == 4 ? 2 : 4);
-            boolean sameIP = Arrays.equals(ourIP, reportedIP);
-            boolean confirmed = reporter != null && !from.equals(reporter) && network != prefix &&
-                                now - observedAt < MAX_AGE && sameIP && reportedPort == port;
-            reporter = from;
-            prefix = network;
-            if (!sameIP)
-                reportedIP = ourIP.clone();
-            reportedPort = port;
-            observedAt = now;
-            return confirmed ? port : -1;
+            long now = clock.getAsLong();
+            long network = prefix(peerIP);
+            for (int i = pending.size() - 1; i >= 0; i--) {
+                Observation old = pending.get(i);
+                if (now - old.observedAt >= MAX_AGE || from.equals(old.reporter) || network == old.network ||
+                    (port == 0) != (old.port == 0)) {
+                    pending.remove(i);
+                } else if (old.port == port && Arrays.equals(ourIP, old.ip)) {
+                    // Consume the evidence. A later address change needs its own fresh pair.
+                    pending.clear();
+                    localPrefix = prefix(ourIP);
+                    haveConfirmedPrefix = true;
+                    return port;
+                }
+            }
+            if (pending.size() == MAX_PENDING)
+                pending.remove(0);
+            pending.add(new Observation(from, network, ourIP, port, now));
+            if (!haveConfirmedPrefix)
+                localPrefix = prefix(ourIP);
+            return -1;
+        }
+
+        synchronized void expire() {
+            long now = clock.getAsLong();
+            for (int i = pending.size() - 1; i >= 0; i--) {
+                if (now - pending.get(i).observedAt >= MAX_AGE)
+                    pending.remove(i);
+            }
+            if (!haveConfirmedPrefix && pending.isEmpty())
+                localPrefix = -1;
         }
 
         synchronized void clear() {
-            reporter = null;
-            reportedIP = null;
+            pending.clear();
+            localPrefix = -1;
+            haveConfirmedPrefix = false;
         }
     }
 
@@ -1431,8 +1476,7 @@ public class UDPTransport extends TransportImpl {
 
         // UPnP and IPv6 keep their configured port. Compare only the address in that case.
         AddressReports reports = isIPv6 ? _ipv6Reports : _ipv4Reports;
-        int port = reports.confirmedPort(from, hisIP, ourIP, ourPort, _haveUPnP,
-                                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime()));
+        int port = reports.confirmedPort(from, hisIP, ourIP, ourPort, _haveUPnP);
         if (port >= 0)
             changeAddress(ourIP, port);
     }
@@ -1461,10 +1505,7 @@ public class UDPTransport extends TransportImpl {
             int externalListenPort = current != null ? current.getPort() : getRequestedPort(isIPv6);
 
             if (_log.shouldDebug())
-                _log.debug("Change address? status = " + _reachabilityStatus +
-                      " diff = " + (_context.clock().now() - _reachabilityStatusLastUpdated) +
-                      " old = " + Addresses.toString(externalListenHost, externalListenPort) +
-                      " new = " + Addresses.toString(ourIP, ourPort));
+                _log.debug("Checking external IPv" + (isIPv6 ? '6' : '4') + " address, status " + _reachabilityStatus);
 
             if ((fixedPort && externalListenPort > 0) || ourPort <= 0)
                 ourPort = externalListenPort;
@@ -1479,7 +1520,7 @@ public class UDPTransport extends TransportImpl {
                         String ipstr = Addresses.toString(ourIP);
                         if ((getIPv6Config() != IPV6_FORCE_ON || !ipset.isEmpty()) && !ipset.contains(ipstr)) {
                             if (_log.shouldInfo())
-                                _log.info("New IPv6 address received but not one of our local addresses: " + ipstr, new Exception());
+                                _log.info("Ignoring external IPv6 suggestion outside the local interfaces");
                             return false;
                         }
                         if (STATUS_IPV6_FW_2.contains(_reachabilityStatus)) {
@@ -1501,12 +1542,10 @@ public class UDPTransport extends TransportImpl {
                                 RouterAddress local = new RouterAddress(getPublishStyle(), localOpts, DEFAULT_COST);
                                 replaceCurrentExternalAddress(local, true);
                                 if (_log.shouldWarn())
-                                    _log.warn("New IPv6 address, assuming still firewalled [" +
-                                              newIP + "]:" + ourPort, new Exception());
+                                    _log.warn("Updated external IPv6 address while firewalled");
                             } else {
                                 if (_log.shouldInfo())
-                                    _log.info("Same IPv6 address, assuming still firewalled [" +
-                                              newIP + "]:" + ourPort);
+                                    _log.info("External IPv6 address is current while firewalled");
                                 return false;
                             }
                             rebuild = false;
@@ -1539,8 +1578,7 @@ public class UDPTransport extends TransportImpl {
                                 }
 
                             if (_log.shouldLog(Log.WARN))
-                                _log.warn("Trying to change our external address to " +
-                                          Addresses.toString(ourIP, ourPort));
+                                _log.warn("Updating external IPv" + (isIPv6 ? '6' : '4') + " address");
                             RouterAddress newAddr = rebuildExternalAddress(ourIP, ourPort, true);
                             updated = newAddr != null;
                     }
@@ -4201,6 +4239,8 @@ public class UDPTransport extends TransportImpl {
      */
     private class PingIntroducers implements SimpleTimer.TimedEvent {
         public void timeReached() {
+            _ipv4Reports.expire();
+            _ipv6Reports.expire();
             if (introducersRequired(false) || introducersRequired(true))
                 _introManager.pingIntroducers();
         }
