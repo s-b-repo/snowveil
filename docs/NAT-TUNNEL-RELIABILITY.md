@@ -24,7 +24,11 @@ change and then send to the old IP paired with the new port.
 
 Each reporter identity or network prefix has at most one pending observation.
 A newer report from either replaces the earlier one. Confirmation clears all
-pending observations in the family. Expired observations are ineligible at ten
+pending observations in the family. A report matching the router's stored
+mapping also clears outstanding alternatives. This keeps a NAT that assigns
+different ports per destination from repeatedly switching the stored port as
+reports alternate. A peer still reporting a stale stored mapping can therefore
+delay confirmation of a replacement. Expired observations are ineligible at ten
 minutes and periodic maintenance discards them even if traffic stops. The relay
 proximity check retains the corroborated local network prefix. A single peer
 can supply a provisional hint during startup, and it expires if no peer follows

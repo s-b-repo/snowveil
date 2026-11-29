@@ -54,13 +54,14 @@ public class UDPTransportAddressDiscoveryTest {
         options.setProperty("port", "15000");
         set(transport, UDPTransport.class, "_currentOurV4Address", new RouterAddress("SSU2", options, 5));
 
-        int[] ports = { 25000, 26000, 25000 };
+        int[] ports =    { 25000, 26000, 25000, 26000, 25000, 26000, 25000, 26000, 26000 };
+        int[] expected = { 15000, 15000, 25000, 25000, 25000, 25000, 25000, 25000, 26000 };
         for (int i = 0; i < ports.length; i++) {
             byte[] identity = new byte[Hash.HASH_LENGTH];
             identity[0] = (byte) (i + 1);
             transport.externalAddressReceived(Hash.create(identity), new byte[] { 10, (byte) i, 1, 2 },
                                               new byte[] { 8, 6, 4, 2 }, ports[i]);
-            assertEquals(i == 2 ? 25000 : 15000, transport.getCurrentExternalAddress(false).getPort());
+            assertEquals(expected[i], transport.getCurrentExternalAddress(false).getPort());
         }
         assertNull(transport.getCurrentAddress(false).getHost());
         assertEquals(0, transport.getCurrentAddress(false).getPort());
@@ -68,7 +69,7 @@ public class UDPTransportAddressDiscoveryTest {
             for (Object argument : call.getArguments()) {
                 if (argument instanceof String) {
                     String message = (String) argument;
-                    for (String sensitive : new String[] { "8.6.4.2", "15000", "25000", "fixture-intro-key", "fixture-public-key" })
+                    for (String sensitive : new String[] { "8.6.4.2", "15000", "25000", "26000", "fixture-intro-key", "fixture-public-key" })
                         assertFalse("Transport diagnostic exposed " + sensitive, message.contains(sensitive));
                 }
             }

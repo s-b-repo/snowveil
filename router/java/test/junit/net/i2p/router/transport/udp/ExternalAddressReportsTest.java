@@ -25,7 +25,7 @@ public class ExternalAddressReportsTest {
 
     private int observe(Hash peer, byte[] peerIP, byte[] endpoint, int port, boolean upnp, long at) {
         now = at;
-        return reports.confirmedPort(peer, peerIP, endpoint, port, upnp);
+        return reports.confirmedPort(peer, peerIP, endpoint, port, upnp, null);
     }
 
     private int report(int peer, byte[] endpoint, int port, long now) {

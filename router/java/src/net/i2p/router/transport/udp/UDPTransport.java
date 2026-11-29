@@ -1345,7 +1345,7 @@ public class UDPTransport extends TransportImpl {
         private static final int MAX_PENDING = 4;
         private final List<Observation> pending = new ArrayList<Observation>(MAX_PENDING);
         private final LongSupplier clock;
-        private boolean haveConfirmedPrefix;
+        private boolean haveKnownPrefix;
         private volatile long localPrefix = -1;
 
         AddressReports() {
@@ -1379,13 +1379,22 @@ public class UDPTransport extends TransportImpl {
             return prefix(ip) == localPrefix;
         }
 
-        /** Returns -1 while waiting, 0 to keep our port, or the confirmed external port. */
-        synchronized int confirmedPort(Hash from, byte[] peerIP, byte[] ourIP, int port, boolean haveUPnP) {
+        /** Returns -1 if no change is needed or confirmed, 0 to keep our port, or the confirmed port. */
+        synchronized int confirmedPort(Hash from, byte[] peerIP, byte[] ourIP, int port,
+                                       boolean haveUPnP, RouterAddress current) {
             if (from == null || ourIP == null || peerIP == null || peerIP.length != ourIP.length ||
                 (ourIP.length != 4 && ourIP.length != 16))
                 return -1;
             if (haveUPnP || ourIP.length == 16)
                 port = 0;
+            if (current != null && (port == 0 || current.getPort() == port) && Arrays.equals(ourIP, current.getIP())) {
+                // Per-destination mappings may alternate indefinitely. Keep the working
+                // mapping while it is still being reported and discard older alternatives.
+                pending.clear();
+                localPrefix = prefix(ourIP);
+                haveKnownPrefix = true;
+                return -1;
+            }
             long now = clock.getAsLong();
             long network = prefix(peerIP);
             for (int i = pending.size() - 1; i >= 0; i--) {
@@ -1397,14 +1406,14 @@ public class UDPTransport extends TransportImpl {
                     // Consume the evidence. A later address change needs its own fresh pair.
                     pending.clear();
                     localPrefix = prefix(ourIP);
-                    haveConfirmedPrefix = true;
+                    haveKnownPrefix = true;
                     return port;
                 }
             }
             if (pending.size() == MAX_PENDING)
                 pending.remove(0);
             pending.add(new Observation(from, network, ourIP, port, now));
-            if (!haveConfirmedPrefix)
+            if (!haveKnownPrefix)
                 localPrefix = prefix(ourIP);
             return -1;
         }
@@ -1415,14 +1424,14 @@ public class UDPTransport extends TransportImpl {
                 if (now - pending.get(i).observedAt >= MAX_AGE)
                     pending.remove(i);
             }
-            if (!haveConfirmedPrefix && pending.isEmpty())
+            if (!haveKnownPrefix && pending.isEmpty())
                 localPrefix = -1;
         }
 
         synchronized void clear() {
             pending.clear();
             localPrefix = -1;
-            haveConfirmedPrefix = false;
+            haveKnownPrefix = false;
         }
     }
 
@@ -1476,7 +1485,7 @@ public class UDPTransport extends TransportImpl {
 
         // UPnP and IPv6 keep their configured port. Compare only the address in that case.
         AddressReports reports = isIPv6 ? _ipv6Reports : _ipv4Reports;
-        int port = reports.confirmedPort(from, hisIP, ourIP, ourPort, _haveUPnP);
+        int port = reports.confirmedPort(from, hisIP, ourIP, ourPort, _haveUPnP, addr);
         if (port >= 0)
             changeAddress(ourIP, port);
     }
