@@ -84,6 +84,8 @@ public class ConfigUIHelper extends HelperBase {
          // add a failsafe even if we can't find any themes
          rv.add(CSSHelper.DEFAULT_THEME);
          rv.add(CSSHelper.ALT_THEME);
+         // the stock light theme stays available beside the default
+         rv.add("light");
          File dir = new File(_context.getBaseDir(), "docs/themes/console");
          File[] files = dir.listFiles();
          if (files == null)

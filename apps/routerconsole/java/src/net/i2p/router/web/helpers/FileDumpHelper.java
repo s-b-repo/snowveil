@@ -78,7 +78,7 @@ public class FileDumpHelper extends HelperBase {
 
         // plugins
         File pluginDir = new File(_context.getConfigDir(), PluginStarter.PLUGIN_DIR);
-        buf.append("<tr><th class=\"subheading pluginfiles\" colspan=\"9\"><b>I2P Plugins:</b> <code>");
+        buf.append("<tr><th class=\"subheading pluginfiles\" colspan=\"9\"><b>Plugins:</b> <code>");
         buf.append(pluginDir.getAbsolutePath());
         buf.append("</code></th></tr>");
         File[] files = pluginDir.listFiles();

@@ -1226,7 +1226,7 @@ class SummaryBarRenderer {
                            .append(_t("Published")).append(": ").append(DataHelper.formatDate(entry.updated)).append("\"");
                     }
                     buf.append(">");
-                    buf.append(entry.title)
+                    buf.append(net.i2p.util.Translate.brand(entry.title, _context))
                        .append("</a></td></tr>\n");
                     if (++i >= max)
                         break;

@@ -148,7 +148,7 @@ class SummaryRenderer {
             RrdGraphDef def = new RrdGraphDef(start/1000, end/1000);
 
             // Override defaults
-            boolean isDark = !_context.getProperty(CSSHelper.PROP_THEME_NAME, CSSHelper.DEFAULT_THEME).equals(CSSHelper.DEFAULT_THEME);
+            boolean isDark = CSSHelper.isDarkTheme(_context.getProperty(CSSHelper.PROP_THEME_NAME, CSSHelper.DEFAULT_THEME));
             if (isDark) {
                 def.setColor(ElementsNames.back,   BACK_COLOR_DARK);
                 def.setColor(ElementsNames.shadea, SHADEA_COLOR_DARK);

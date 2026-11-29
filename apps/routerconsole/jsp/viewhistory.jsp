@@ -7,7 +7,7 @@
 <%@include file="summaryajax.jsi" %>
 </head><body>
 <%@include file="summary.jsi" %>
-<h1>I2P <%=intl._t("Change Log")%></h1>
+<h1><%=intl.getBrandName()%> <%=intl._t("Change Log")%></h1>
 <div class="main" id="changelog">
 <%
     java.io.File base = net.i2p.I2PAppContext.getGlobalContext().getBaseDir();

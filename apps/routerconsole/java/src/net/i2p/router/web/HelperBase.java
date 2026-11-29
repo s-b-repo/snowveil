@@ -101,4 +101,12 @@ public abstract class HelperBase {
     public static String _x(String s) {
         return s;
     }
+
+    /**
+     *  The name to show for this software: "Enrogel" unless routerconsole.brand says otherwise.
+     *  @since 0.9.72
+     */
+    public String getBrandName() {
+        return net.i2p.util.Translate.getBrand(_context);
+    }
 }

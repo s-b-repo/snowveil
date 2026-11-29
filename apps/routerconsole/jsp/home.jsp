@@ -36,7 +36,7 @@
  </div>
 </div>
 
-<h1><%=net.i2p.router.web.Branding.NAME%> &middot; <%=intl._t("I2P Router Console")%></h1>
+<h1><%=intl._t("I2P Router Console")%></h1>
 
 <%
    if (newshelper.shouldShowNews()) {

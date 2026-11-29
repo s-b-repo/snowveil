@@ -37,6 +37,22 @@ public abstract class Translate {
     private static final String _localeCountry = Locale.getDefault().getCountry();
     private static final Map<String, ResourceBundle> _bundles = new ConcurrentHashMap<String, ResourceBundle>(16);
     private static final Set<String> _missing = new ConcurrentHashSet<String>(16);
+    /**
+     *  The name the user interface shows in place of "I2P", as a whole word.
+     *  Display only: nothing sent to other routers changes. Set to "I2P" to
+     *  show the original name.
+     *  @since 0.9.72
+     */
+    public static final String PROP_BRAND = "routerconsole.brand";
+    /** @since 0.9.72 */
+    public static final String DEFAULT_BRAND = "Enrogel";
+    private static final String ORIGINAL_NAME = "I2P";
+    /** names built on "I2P", shown by their plain or original names while branding is on */
+    private static final String[][] COMPOUNDS = {
+        { "I2PSnark", "Snark" },
+        { "I2PTunnel", "Tunnel Manager" },
+        { "I2PControl", "Remote Control" },
+    };
     /** use to look for untagged strings */
     private static final String TEST_LANG = "xx";
     private static final String TEST_STRING = "XXXX";
@@ -49,7 +65,7 @@ public abstract class Translate {
         }
         String lang = getLanguage(ctx);
         if (lang.equals("en"))
-            return key;
+            return brand(key, ctx);
         else if (lang.equals(TEST_LANG))
             return TEST_STRING;
         // shouldnt happen but dont dump the po headers if it does
@@ -57,12 +73,77 @@ public abstract class Translate {
             return key;
         ResourceBundle bundle = findBundle(bun, lang, getCountry(ctx));
         if (bundle == null)
-            return key;
+            return brand(key, ctx);
         try {
-            return bundle.getString(key);
+            return brand(bundle.getString(key), ctx);
         } catch (MissingResourceException e) {
-            return key;
+            return brand(key, ctx);
         }
+    }
+
+    /**
+     *  @return the configured name for the user interface; "I2P" if branding is off
+     *  @since 0.9.72
+     */
+    public static String getBrand(I2PAppContext ctx) {
+        String b = ctx.getProperty(PROP_BRAND, DEFAULT_BRAND);
+        return b == null || b.trim().length() == 0 ? ORIGINAL_NAME : b.trim();
+    }
+
+    /**
+     *  Show the configured brand in place of "I2P" as a whole word, and the
+     *  plain names "Snark", "Tunnel Manager" and "Remote Control" in place of
+     *  "I2PSnark", "I2PTunnel" and "I2PControl". Leaves other names such as
+     *  "I2CP", paths and file names such as "/I2P/" and "I2P.jar", and lower
+     *  case "i2p" alone.
+     *  Applied to translations before any {0} parameters are inserted, so
+     *  parameters are never changed.
+     *
+     *  @since 0.9.72
+     */
+    public static String brand(String s, I2PAppContext ctx) {
+        if (s == null || s.indexOf(ORIGINAL_NAME) < 0)
+            return s;
+        String b = getBrand(ctx);
+        if (b.equals(ORIGINAL_NAME))
+            return s;
+        int len = s.length();
+        StringBuilder buf = new StringBuilder(len + 16);
+        int from = 0;
+        int i;
+        while ((i = s.indexOf(ORIGINAL_NAME, from)) >= 0) {
+            buf.append(s, from, i);
+            boolean before = i == 0 || !isNameChar(s.charAt(i - 1)) && s.charAt(i - 1) != '.';
+            String word = ORIGINAL_NAME;
+            String shown = b;
+            for (String[] c : COMPOUNDS) {
+                if (s.startsWith(c[0], i)) {
+                    word = c[0];
+                    shown = c[1];
+                    break;
+                }
+            }
+            int end = i + word.length();
+            buf.append(before && isWordEnd(s, end) ? shown : word);
+            from = end;
+        }
+        buf.append(s, from, len);
+        return buf.toString();
+    }
+
+    /** a full stop ends a sentence, but not a file name such as I2P.jar */
+    private static boolean isWordEnd(String s, int end) {
+        int len = s.length();
+        if (end >= len)
+            return true;
+        char c = s.charAt(end);
+        if (isNameChar(c))
+            return false;
+        return c != '.' || end + 1 >= len || !Character.isLetterOrDigit(s.charAt(end + 1));
+    }
+
+    private static boolean isNameChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_' || c == '/' || c == '$' || c == '=' || c == '\\';
     }
 
     /**
@@ -129,6 +210,7 @@ public abstract class Translate {
             x = n == 1 ? s : p;
         else
             x = GettextResource.ngettext(bundle, s, p, n);
+        x = brand(x, ctx);
         Object[] oArray = new Object[1];
         oArray[0] = Integer.valueOf(n);
         try {

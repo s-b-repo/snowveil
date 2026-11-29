@@ -64,7 +64,7 @@ public class PluginStarter implements Runnable {
     public static final String PLUGIN_DIR = "plugins";
     private static final String[] STANDARD_WEBAPPS = { "i2psnark", "i2ptunnel", "imagegen", "susidns",
                                                        "susimail", "addressbook", "routerconsole" };
-    private static final String[] STANDARD_THEMES = { "images", "light", "dark", "classic",
+    private static final String[] STANDARD_THEMES = { "images", "enrogel", "light", "dark", "classic",
                                                       "midnight" };
     private static Map<String, ThreadGroup> pluginThreadGroups = new ConcurrentHashMap<String, ThreadGroup>();   // one thread group per plugin (map key=plugin name)
     private static Map<String, Collection<SimpleTimer2.TimedEvent>> _pendingPluginClients =

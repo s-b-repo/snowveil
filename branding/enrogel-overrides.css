@@ -1,0 +1,223 @@
+/* ------------------------------------------------------------------
+ * Enrogel: purple, gold and ivory over the recoloured Light theme.
+ * Appended to console.css by branding/make_brand.py; edit here, then
+ * regenerate.
+ *   purple  #3a1e5c / #583285   royal purple
+ *   gold    #c49b34 / #e9d6a0   gold
+ *   white   #fcf9f1 / #f3ecdc   ivory and parchment
+ *   crimson #8c1c2b             warnings and errors
+ *   green   #2f6b3f             success
+ * ------------------------------------------------------------------ */
+
+body {
+    color: #2b2134;
+    background: #f6f1e6 url(images/enrogel_tile.png) repeat;
+}
+
+b {
+    color: #3a1e5c;
+}
+
+::selection {
+    background: #583285 !important;
+    color: #fcf9f1;
+}
+
+::-moz-selection {
+    background: #583285 !important;
+    color: #fcf9f1;
+}
+
+/* sidebar: an ivory card edged in gold */
+
+.routersummary {
+    color: #2b2134;
+    background: #fcf9f1;
+    border: 1px solid #e2d3aa;
+    box-shadow: inset 3px 0 0 #c49b34;
+}
+
+.routersummary h3 {
+    background: linear-gradient(to bottom, #64398f, #3a1e5c) !important;
+    border: 1px solid #3a1e5c;
+    border-bottom: 2px solid #c49b34;
+    box-shadow: none;
+}
+
+.routersummary h3,
+.routersummary h3 a,
+.routersummary h3 a:visited {
+    color: #fcf9f1;
+    text-shadow: 0 1px 1px #2a1444;
+}
+
+.routersummary h3:hover,
+.routersummary h3 a:hover {
+    color: #e9d6a0;
+}
+
+.routersummary h4 {
+    color: #3a1e5c;
+    background: #f3ecdc;
+    border-color: #e2d3aa;
+}
+
+.routersummary hr {
+    border-color: #e2d3aa;
+    background: #e2d3aa;
+}
+
+/* page title: purple with a gold rule */
+
+h1 {
+    color: #fcf9f1 !important;
+    background: linear-gradient(135deg, #64398f, #3a1e5c 70%) !important;
+    border: 1px solid #3a1e5c;
+    border-bottom: 3px solid #c49b34;
+    box-shadow: inset 0 1px 0 rgba(233, 214, 160, 0.35);
+    text-shadow: 0 1px 1px #2a1444;
+}
+
+h1 a,
+h1 a:visited {
+    color: #fcf9f1 !important;
+}
+
+/* content */
+
+.main {
+    color: #2b2134;
+    background: #fffdf8;
+    border: 1px solid #e2d3aa;
+    box-shadow: inset 0 0 0 1px #f3ecdc;
+}
+
+h2,
+h3 {
+    color: #3a1e5c;
+    border-color: #e2d3aa;
+}
+
+.main h3,
+.main h2 {
+    background: #f3ecdc;
+    border-bottom: 1px solid #c49b34;
+}
+
+.confignav,
+#help div.confignav {
+    background: #f3ecdc;
+    border-color: #e2d3aa;
+    box-shadow: inset 0 0 0 1px #fcf9f1;
+}
+
+.tab,
+.tab2 {
+    border-color: #e2d3aa;
+}
+
+.tab2 {
+    color: #fcf9f1;
+    background: linear-gradient(to bottom, #64398f, #3a1e5c);
+    border-color: #c49b34;
+    box-shadow: inset 0 1px 0 rgba(233, 214, 160, 0.4);
+    text-shadow: 0 1px 1px #2a1444;
+}
+
+th {
+    color: #3a1e5c;
+    background: #efe6f4;
+    border-color: #e2d3aa;
+}
+
+td {
+    border-color: #ece3cc;
+}
+
+hr {
+    border-color: #e2d3aa;
+}
+
+/* links */
+
+a:link,
+#graphopts a:visited,
+.news #newsdisplay a,
+.news #newsdisplay a:visited {
+    color: #583285;
+}
+
+a:visited,
+.tab a {
+    color: #3a1e5c;
+}
+
+a:hover,
+a:focus,
+a:active {
+    color: #8c1c2b !important;
+}
+
+a:hover img {
+    filter: drop-shadow(0 0 1px #c49b34);
+}
+
+/* controls */
+
+input[type="submit"],
+input[type="reset"],
+button,
+select {
+    color: #3a1e5c;
+    border-color: #c9b47d;
+    text-shadow: 0 1px 1px #fcf9f1;
+}
+
+input[type="submit"]:hover,
+input[type="submit"]:focus,
+input[type="reset"]:hover,
+input[type="reset"]:focus,
+button:hover,
+button:focus {
+    color: #fcf9f1 !important;
+    background: #583285 !important;
+    border-color: #c49b34 !important;
+    text-shadow: none;
+}
+
+input[type="text"],
+input[type="password"],
+textarea {
+    border-color: #d9c99f;
+    background-color: #fffdf8;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: #c49b34 !important;
+    box-shadow: 0 0 0 1px #e9d6a0;
+}
+
+/* status colours */
+
+.error,
+.routersummary .error {
+    color: #8c1c2b !important;
+}
+
+.warn,
+.routersummary .warn {
+    color: #8a6413 !important;
+}
+
+.routersummary .running,
+.ok {
+    color: #2f6b3f !important;
+}
+
+p.infohelp,
+p.infowarn {
+    background-color: #fcf9f1;
+    border-color: #e2d3aa;
+}

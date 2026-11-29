@@ -15,7 +15,7 @@
 <jsp:useBean class="net.i2p.router.web.helpers.OldConsoleHelper" id="conhelper" scope="request" />
 <jsp:setProperty name="conhelper" property="contextId" value="<%=i2pcontextId%>" />
 <% conhelper.storeWriter(out); %>
- <h1>I2P Router &raquo; Old Console</h1>
+ <h1><%=intl._t("I2P Router")%> &raquo; Old Console</h1>
 <div class="main" id="oldconsole"><p>
  <jsp:getProperty name="conhelper" property="console" />
 </p></div></body></html>

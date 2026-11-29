@@ -6,6 +6,7 @@ import java.util.List;
 import net.i2p.I2PAppContext;
 import net.i2p.app.ClientAppManager;
 import net.i2p.data.DataHelper;
+import net.i2p.util.Translate;
 import net.i2p.router.news.NewsEntry;
 import net.i2p.router.news.NewsManager;
 import net.i2p.util.SystemVersion;
@@ -78,7 +79,7 @@ public class NewsFeedHelper extends HelperBase {
                 }
                 if (entry.link != null)
                     buf.append("<a href=\"").append(DataHelper.escapeHTML(entry.link)).append("\">");
-                buf.append(entry.title);
+                buf.append(Translate.brand(entry.title, ctx));
                 if (entry.link != null)
                     buf.append("</a>");
                 if (entry.authorName != null) {
@@ -88,7 +89,7 @@ public class NewsFeedHelper extends HelperBase {
                        .append("</i></span>\n");
                 }
                 buf.append("</h3>\n<div class=\"newscontent\">\n")
-                   .append(entry.content)
+                   .append(Translate.brand(entry.content, ctx))
                    .append("\n</div></div>\n");
                 if (++i >= start + max)
                     break;
