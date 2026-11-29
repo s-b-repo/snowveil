@@ -1267,7 +1267,8 @@ public class ConsoleUpdateManager implements UpdateManager, RouterApp {
 
     /** from NewsFetcher */
     boolean shouldInstall() {
-        String policy = _context.getProperty(ConfigUpdateHandler.PROP_UPDATE_POLICY);
+        String policy = _context.getProperty(ConfigUpdateHandler.PROP_UPDATE_POLICY,
+                                             ConfigUpdateHandler.DEFAULT_UPDATE_POLICY);
         if ("notify".equals(policy) || NewsHelper.dontInstall(_context))
             return false;
 //////////////////
