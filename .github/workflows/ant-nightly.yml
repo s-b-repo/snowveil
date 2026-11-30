@@ -71,7 +71,7 @@ jobs:
           name: I2P-javadoc-${{ github.sha }}.zip
           path: javadoc.zip
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           # Upload javadocs to github page
           path: 'build/javadoc'
