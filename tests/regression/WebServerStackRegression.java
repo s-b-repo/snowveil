@@ -165,12 +165,30 @@ public class WebServerStackRegression {
             };
             for (String[] pair : valid)
                 originCase(connector, "POST", pair[0], "Origin: " + pair[1] + "\r\n", 204, label + "normalized origin " + pair[1]);
+            for (String[] pair : new String[][] {
+                {"127.0.0.1:7657", "http://localhost:7657"},
+                {"localhost:7657", "http://127.0.0.1:7657"},
+                {"[::1]:7657", "http://localhost:7657"},
+                {"localhost:7657", "http://[::1]:7657"}
+            })
+                originCase(connector, "POST", pair[0], "Origin: " + pair[1] + "\r\n", 204,
+                           label + "loopback alias " + pair[1]);
+            originCase(connector, "POST", "127.0.0.1:7657",
+                       "Origin: http://localhost:7657\r\nSec-Fetch-Site: cross-site\r\n", 204,
+                       label + "loopback alias with cross-site fetch metadata");
+            originCase(connector, "POST", "localhost:7657",
+                       "Origin: http://127.0.0.1:7657\r\nSec-Fetch-Site: cross-site\r\n", 204,
+                       label + "loopback alias with reverse cross-site fetch metadata");
+            originCase(connector, "POST", "localhost:7657",
+                       "Origin: http://localhost:7657\r\nSec-Fetch-Site: cross-site\r\n", 403,
+                       label + "cross-site fetch metadata with matching origin rejected");
             for (String host : new String[] {"localhost", "localhost:443", "[::1]", "[::1]:443"}) {
                 String origin = host.startsWith("[") ? "https://[::1]" : "https://localhost";
                 originCase(connector, "POST", host, "X-Test-Secure: 1\r\nOrigin: " + origin + "\r\n", 204, label + "HTTPS default port");
             }
             for (String origin : new String[] {
                 "", "NULL", "http://localhost:7658", "https://localhost:7657", "http://localhost.evil:7657",
+                "http://127.0.0.2:7657", "http://[::2]:7657",
                 "http://user@localhost:7657", "http://localhost:7657/", "http://localhost:7657/path",
                 "http://localhost:7657?x", "http://localhost:7657#x", "http://localhost:",
                 "http://localhost:0", "http://localhost:65536", "http://localhost:-1", "http://[::1",

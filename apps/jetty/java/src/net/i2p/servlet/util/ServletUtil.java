@@ -125,8 +125,11 @@ public class ServletUtil {
 
     /**
      *  Validate Origin for methods other than GET, HEAD, OPTIONS and TRACE.
-     *  Allows requests with matching Origin (same-origin), or no Origin header.
-     *  Rejects opaque, malformed, multiple and cross-origin values.
+     *  Allows requests with matching Origin (same-origin), a loopback alias
+     *  (localhost, 127.0.0.1 or [::1]) on the same scheme and port, or no
+     *  Origin header. Rejects opaque, malformed, multiple and cross-origin
+     *  values. Sec-Fetch-Site: cross-site is accepted only for a loopback
+     *  alias, where the browser considers the two names cross-site.
      *
      *  Ref: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin
      *
@@ -137,20 +140,23 @@ public class ServletUtil {
     public static boolean allowOrigin(Request request) {
         if (isSafeMethod(request.getMethod()))
             return true;
-        if ("cross-site".equals(request.getHeaders().get("Sec-Fetch-Site")))
-            return false;
+        boolean crossSite = "cross-site".equals(request.getHeaders().get("Sec-Fetch-Site"));
         List<String> origins = request.getHeaders().getValuesList("Origin");
         if (origins.isEmpty())
-            return true;
+            return !crossSite;
         String authority = request.getHttpURI().getAuthority();
         return origins.size() == 1 && allowOrigin(origins.get(0),
-               authority != null ? authority : request.getHeaders().get("Host"), request.isSecure());
+               authority != null ? authority : request.getHeaders().get("Host"),
+               request.isSecure(), crossSite);
     }
 
     /**
      *  Validate Origin for methods other than GET, HEAD, OPTIONS and TRACE.
-     *  Allows requests with matching Origin (same-origin), or no Origin header.
-     *  Rejects opaque, malformed, multiple and cross-origin values.
+     *  Allows requests with matching Origin (same-origin), a loopback alias
+     *  (localhost, 127.0.0.1 or [::1]) on the same scheme and port, or no
+     *  Origin header. Rejects opaque, malformed, multiple and cross-origin
+     *  values. Sec-Fetch-Site: cross-site is accepted only for a loopback
+     *  alias, where the browser considers the two names cross-site.
      *
      *  Ref: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin
      *
@@ -161,14 +167,13 @@ public class ServletUtil {
     public static boolean allowOrigin(HttpServletRequest request) {
         if (isSafeMethod(request.getMethod()))
             return true;
-        if ("cross-site".equals(request.getHeader("Sec-Fetch-Site")))
-            return false;
+        boolean crossSite = "cross-site".equals(request.getHeader("Sec-Fetch-Site"));
         Enumeration<String> origins = request.getHeaders("Origin");
         if (origins == null || !origins.hasMoreElements())
-            return true;
+            return !crossSite;
         String origin = origins.nextElement();
         return !origins.hasMoreElements() &&
-               allowOrigin(origin, servletAuthority(request), request.isSecure());
+               allowOrigin(origin, servletAuthority(request), request.isSecure(), crossSite);
     }
 
     private static String servletAuthority(HttpServletRequest request) {
@@ -190,25 +195,56 @@ public class ServletUtil {
     /**
      *  Compare parsed scheme, host and effective port, without DNS lookups.
      *  An Origin is an origin only, without credentials, path, query or fragment.
+     *  The textual loopback names localhost, 127.0.0.1 and [::1] are treated
+     *  as one host, since they reach the same local console. This is only done
+     *  for these names, not for the whole 127/8 range or arbitrary host aliases.
+     *  A cross-site browser request is accepted only for such an alias pair.
      *
      *  Ref: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Origin
      *
      *  @return true if allowed
      *  @since 0.9.70 adapted from I2P+
      */
-    private static boolean allowOrigin(String origin, String host, boolean isSecure) {
+    private static boolean allowOrigin(String origin, String host, boolean isSecure, boolean crossSite) {
         if (origin == null || host == null)
             return false;
         try {
             URI source = new URI(origin);
             URI target = new URI((isSecure ? "https://" : "http://") + host);
-            return isOrigin(source) && isOrigin(target) &&
-                   source.getScheme().equalsIgnoreCase(target.getScheme()) &&
-                   source.getHost().equalsIgnoreCase(target.getHost()) &&
-                   originPort(source) == originPort(target);
+            if (!isOrigin(source) || !isOrigin(target) ||
+                !source.getScheme().equalsIgnoreCase(target.getScheme()) ||
+                originPort(source) != originPort(target) ||
+                !sameHost(source.getHost(), target.getHost()))
+                return false;
+            return !crossSite ||
+                   (!source.getHost().equalsIgnoreCase(target.getHost()) &&
+                    isLoopbackHost(source.getHost()) && isLoopbackHost(target.getHost()));
         } catch (URISyntaxException invalid) {
             return false;
         }
+    }
+
+    private static boolean sameHost(String source, String target) {
+        return source.equalsIgnoreCase(target) ||
+               (isLoopbackHost(source) && isLoopbackHost(target));
+    }
+
+    /**
+     *  The canonical textual names for this machine's loopback interface.
+     *  Deliberately does not include the rest of 127/8 or arbitrary names,
+     *  because another loopback address can host a different local service.
+     *
+     *  @since 0.9.70
+     */
+    private static boolean isLoopbackHost(String host) {
+        if (host == null)
+            return false;
+        return "localhost".equalsIgnoreCase(host) ||
+               "127.0.0.1".equals(host) ||
+               "[::1]".equals(host) ||
+               "::1".equals(host) ||
+               "[0:0:0:0:0:0:0:1]".equals(host) ||
+               "0:0:0:0:0:0:0:1".equals(host);
     }
 
     private static boolean isOrigin(URI uri) {

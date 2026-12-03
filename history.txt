@@ -1,3 +1,9 @@
+2026-12-03 Enrogel 0.1.1
+ * Console: Treat localhost, 127.0.0.1 and [::1] on the same scheme and port
+   as one local origin for form posts, so the setup wizard works when a page
+   loaded from one loopback name submits to another; other origins are still
+   rejected
+
 2026-11-29 Enrogel 0.1.0
  * Enrogel: a variant of I2P 2.14.1 for blocked and watched networks,
    identical to I2P on the network (see README.md)
