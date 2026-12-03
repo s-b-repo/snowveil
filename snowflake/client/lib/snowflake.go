@@ -212,7 +212,7 @@ func (t *Transport) Dial() (net.Conn, error) {
 	cleanup = append(cleanup, func() { snowflakes.End() })
 
 	// Use a real logger to periodically output how much traffic is happening.
-	snowflakes.bytesLogger = newBytesSyncLogger()
+	snowflakes.bytesLogger = newBytesSyncLogger(snowflakes.Melted())
 
 	log.Printf("---- SnowflakeConn: begin collecting snowflakes ---")
 	go connectLoop(snowflakes)
@@ -340,7 +340,7 @@ func parseIceServers(addresses []string) []webrtc.ICEServer {
 // newSession returns a new smux.Session and the net.PacketConn it is running
 // over. The net.PacketConn successively connects through Snowflake proxies
 // pulled from snowflakes.
-func newSession(snowflakes SnowflakeCollector) (net.PacketConn, *smux.Session, error) {
+func newSession(snowflakes *Peers) (net.PacketConn, *smux.Session, error) {
 	clientID := turbotunnel.NewClientID()
 
 	// We build a persistent KCP session on a sequence of ephemeral WebRTC
@@ -351,19 +351,26 @@ func newSession(snowflakes SnowflakeCollector) (net.PacketConn, *smux.Session, e
 	dialContext := func(ctx context.Context) (net.PacketConn, error) {
 		log.Printf("redialing on same connection")
 		// Obtain an available WebRTC remote. May block.
-		conn := snowflakes.Pop()
+		conn := snowflakes.popContext(ctx)
 		if conn == nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			return nil, errors.New("handler: Received invalid Snowflake")
 		}
+		stopClose := context.AfterFunc(ctx, func() { conn.Close() })
+		defer stopClose()
 		log.Println("---- Handler: snowflake assigned ----")
 		// Send the magic Turbo Tunnel token.
 		_, err := conn.Write(turbotunnel.Token[:])
 		if err != nil {
+			conn.Close()
 			return nil, err
 		}
 		// Send ClientID prefix.
 		_, err = conn.Write(clientID[:])
 		if err != nil {
+			conn.Close()
 			return nil, err
 		}
 		return newEncapsulationPacketConn(dummyAddr{}, dummyAddr{}, conn), nil

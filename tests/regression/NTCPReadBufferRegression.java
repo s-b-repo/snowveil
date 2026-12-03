@@ -28,7 +28,7 @@ public final class NTCPReadBufferRegression {
             // The private base constructor avoids creating a handshake engine,
             // transport threads, or sockets. All receive/release code is real.
             Constructor<NTCPConnection> constructor = NTCPConnection.class.getDeclaredConstructor(
-                    RouterContext.class, NTCPTransport.class, RouterAddress.class, boolean.class);
+                    RouterContext.class, NTCPTransport.class, RouterAddress.class, boolean.class, ByteBuffer.class);
             constructor.setAccessible(true);
             Field stateField = field(NTCPConnection.class, "_establishState");
             Field queueField = field(NTCPConnection.class, "_readBufs");
@@ -41,7 +41,7 @@ public final class NTCPReadBufferRegression {
 
             for (boolean established : new boolean[] { false, true }) {
                 cache.clear();
-                NTCPConnection connection = constructor.newInstance(context, null, null, true);
+                NTCPConnection connection = constructor.newInstance(context, null, null, true, null);
                 // FAILED.receive() throws during a handshake. VERIFIED with no
                 // read state throws in recvEncryptedI2NP(), as a close race can.
                 stateField.set(connection, established ? EstablishBase.VERIFIED : EstablishBase.FAILED);
@@ -59,14 +59,14 @@ public final class NTCPReadBufferRegression {
             }
 
             cache.clear();
-            NTCPConnection closed = constructor.newInstance(context, null, null, true);
+            NTCPConnection closed = constructor.newInstance(context, null, null, true, null);
             ((AtomicBoolean) closedField.get(closed)).set(true);
             ByteBuffer discarded = buffer(size);
             closed.recv(discarded);
             returnedOnce(cache, discarded, "recv on a closed connection");
 
             cache.clear();
-            NTCPConnection normal = constructor.newInstance(context, null, null, true);
+            NTCPConnection normal = constructor.newInstance(context, null, null, true, null);
             NormalEstablishState state = new NormalEstablishState();
             stateField.set(normal, state);
             ByteBuffer received = buffer(size);

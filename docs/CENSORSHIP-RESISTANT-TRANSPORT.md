@@ -120,6 +120,36 @@ Noise handshake.
   discretion also set `router.hiddenMode=true`; strict-country routers already
   default to hidden mode.
 
+## Inbound NTCP2 connection limit
+
+The NTCP2 listener allows eight concurrent inbound connections per IPv4
+address or IPv6 /64 by default. A connection uses a slot from the time its
+socket is accepted until it closes, including during the handshake. Routers
+that share a public IP, such as clients behind carrier-grade NAT or a Tor
+exit, share the same limit. The router's existing inbound exemptions apply.
+[Monero's peer limits](https://docs.getmonero.org/interacting/monerod-reference/#p2p-network)
+
+Set `i2np.ntcp.maxInboundPerIP` in `router.config` and restart to set a
+different limit. Use `0` to disable the per-source limit. The
+`ntcp.dropInboundPerIP` statistic counts connections refused by this limit.
+
+## NTCP2 cover traffic
+
+Set `i2np.ntcp.coverTraffic=true` in `router.config` and restart to add
+encrypted padding frames to quiet outbound peer connections. The extra
+frames can obscure short gaps in activity for a passive observer. The
+receiving peer can identify padding after decryption, and sustained traffic
+remains visible. [Monero's use of cover traffic](https://github.com/monero-project/monero/blob/master/docs/proxies.md#the-last-portion-of-the-option)
+
+After a random delay of 5 to 15 seconds, the next transport maintenance
+pass picks one established outbound NTCP2 connection. It sends a frame
+only when the connection has no pending writes and the bandwidth limiter
+can grant the whole frame immediately. Each frame is 277 to 1,173 bytes
+at the NTCP2 layer and follows the existing peer route. Idle timeouts
+still use real message activity. The `ntcp.coverTraffic` statistic records
+bytes written in padding-only frames.
+[NTCP2 padding specification](https://www.i2p.net/en/docs/specs/ntcp2/#padding)
+
 ## I2P bridges: routers that are not on the public list
 
 A censor blocks I2P mostly by reading router addresses from the netDb, and the

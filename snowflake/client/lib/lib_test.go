@@ -1,6 +1,7 @@
 package snowflake_client
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"testing"
@@ -33,6 +34,60 @@ func (f FakeSocksConn) Reject() error {
 	return nil
 }
 func (f FakeSocksConn) Grant(addr *net.TCPAddr) error { return nil }
+
+func TestPeerWaitCanBeCanceled(t *testing.T) {
+	peers, err := NewPeers(FakeDialer{max: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peers.End()
+	ctx, cancel := context.WithCancel(context.Background())
+	result := make(chan *WebRTCPeer, 1)
+	go func() { result <- peers.popContext(ctx) }()
+	cancel()
+	select {
+	case peer := <-result:
+		if peer != nil {
+			t.Fatal("received a peer after cancellation")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("waiting for a peer ignored cancellation")
+	}
+}
+
+func TestTrafficLoggerStopsWithSession(t *testing.T) {
+	done := make(chan struct{})
+	stopped := make(chan struct{})
+	logger := &bytesSyncLogger{
+		done:         done,
+		outboundChan: make(chan int64, 1),
+		inboundChan:  make(chan int64, 1),
+	}
+	go func() {
+		logger.log()
+		close(stopped)
+	}()
+	close(done)
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("traffic logger kept running after shutdown")
+	}
+
+	reported := make(chan struct{})
+	go func() {
+		for i := 0; i < 2; i++ {
+			logger.addOutbound(1)
+			logger.addInbound(1)
+		}
+		close(reported)
+	}()
+	select {
+	case <-reported:
+	case <-time.After(2 * time.Second):
+		t.Fatal("traffic reporting blocked after shutdown")
+	}
+}
 
 func TestSnowflakeClient(t *testing.T) {
 

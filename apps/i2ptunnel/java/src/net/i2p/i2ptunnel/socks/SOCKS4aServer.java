@@ -18,8 +18,6 @@ import java.util.Properties;
 
 import net.i2p.I2PAppContext;
 import net.i2p.I2PException;
-import net.i2p.app.ClientApp;
-import net.i2p.app.ClientAppManager;
 import net.i2p.app.Outproxy;
 import net.i2p.client.naming.NamingService;
 import net.i2p.client.streaming.I2PSocket;
@@ -115,7 +113,7 @@ class SOCKS4aServer extends SOCKSServer {
             builder.append(Integer.toString(octet));
             if (i != 3) {
                 builder.append(".");
-                if (octet != 0 && !alreadyWarned) {
+                if (!_i2pOnly && octet != 0 && !alreadyWarned) {
                     _log.warn("IPV4 address type in request: " + connHostName + ". Is your client secure?");
                     alreadyWarned = true;
                 }
@@ -136,6 +134,11 @@ class SOCKS4aServer extends SOCKSServer {
         // SOCKS 4a
         if (connHostName.startsWith("0.0.0.") && !connHostName.equals("0.0.0.0"))
             connHostName = readString(in);
+
+        if (_i2pOnly && !NamingService.isI2PHost(connHostName)) {
+            sendRequestReply(Reply.CONNECTION_REFUSED, InetAddress.getByName("127.0.0.1"), 0, out);
+            throw new SOCKSException("I2P hostname required by this SOCKS tunnel");
+        }
     }
 
     private static String readString(DataInputStream in) throws IOException {
@@ -290,8 +293,6 @@ class SOCKS4aServer extends SOCKSServer {
                     destSock = t.createI2PSocket(dest);
                 }
             }
-            confirmConnection();
-            _log.debug("connection confirmed - exchanging data...");
         } catch (DataFormatException e) {
             try {
                 sendRequestReply(Reply.CONNECTION_REFUSED, InetAddress.getByName("127.0.0.1"), 0, out);
@@ -309,6 +310,8 @@ class SOCKS4aServer extends SOCKSServer {
             throw new SOCKSException("Error connecting", e);
         }
 
+        confirmConnection(destSock);
+        _log.debug("connection confirmed - exchanging data...");
         return destSock;
     }
 }

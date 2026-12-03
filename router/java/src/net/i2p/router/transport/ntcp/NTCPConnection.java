@@ -77,6 +77,8 @@ public class NTCPConnection implements Closeable {
      * unbounded and lockless
      */
     private final Queue<ByteBuffer> _writeBufs;
+    /** A padding-only frame has no OutNetMessage to complete. Guarded by _writeLock. */
+    private ByteBuffer _coverWriteBuf;
     /** Requests that were not granted immediately */
     private final Set<FIFOBandwidthLimiter.Request> _bwInRequests;
     private final Set<FIFOBandwidthLimiter.Request> _bwOutRequests;
@@ -84,6 +86,8 @@ public class NTCPConnection implements Closeable {
     private volatile EstablishState _establishState;
     private final NTCPTransport _transport;
     private final boolean _isInbound;
+    /** Per-source slot held until close, or null for an outbound or exempt connection. */
+    private final ByteBuffer _inboundSlot;
     private final AtomicBoolean _closed = new AtomicBoolean();
     private final RouterAddress _remAddr;
     private RouterIdentity _remotePeer;
@@ -173,6 +177,8 @@ public class NTCPConnection implements Closeable {
     static final int NTCP2_MAX_MSG_SIZE = 65516;
     private static final int PADDING_RAND_MIN = 16;
     private static final int PADDING_MAX = 64;
+    private static final int COVER_PADDING_MIN = 256;
+    private static final int COVER_PADDING_MAX = 1152;
     private static final int SIP_IV_LENGTH = 8;
     private static final int NTCP2_FAIL_READ = 1024;
     private static final long NTCP2_FAIL_TIMEOUT = 10*1000;
@@ -222,7 +228,11 @@ public class NTCPConnection implements Closeable {
      * Caller MUST key.attach(this) after construction.
      */
     public NTCPConnection(RouterContext ctx, NTCPTransport transport, SocketChannel chan, SelectionKey key) {
-        this(ctx, transport, null, true);
+        this(ctx, transport, chan, key, null);
+    }
+
+    NTCPConnection(RouterContext ctx, NTCPTransport transport, SocketChannel chan, SelectionKey key, ByteBuffer inboundSlot) {
+        this(ctx, transport, null, true, inboundSlot);
         _chan = chan;
         _version = 2;
         _conKey = key;
@@ -238,7 +248,7 @@ public class NTCPConnection implements Closeable {
      */
     public NTCPConnection(RouterContext ctx, NTCPTransport transport, RouterIdentity remotePeer,
                           RouterAddress remAddr, int version) throws DataFormatException {
-        this(ctx, transport, remAddr, false);
+        this(ctx, transport, remAddr, false, null);
         _remotePeer = remotePeer;
         _version = version;
         if (version < 2 || version > 5) {
@@ -257,7 +267,7 @@ public class NTCPConnection implements Closeable {
      * Base constructor in/out
      * @since 0.9.36
      */
-    private NTCPConnection(RouterContext ctx, NTCPTransport transport, RouterAddress remAddr, boolean isIn) {
+    private NTCPConnection(RouterContext ctx, NTCPTransport transport, RouterAddress remAddr, boolean isIn, ByteBuffer inboundSlot) {
         _context = ctx;
         _log = ctx.logManager().getLog(getClass());
         _created = ctx.clock().now();
@@ -274,6 +284,7 @@ public class NTCPConnection implements Closeable {
         _outbound = new PriBlockingQueue<OutNetMessage>(ctx, "NTCP-Connection", 32);
         _currentOutbound = new ArrayList<OutNetMessage>(1);
         _isInbound = isIn;
+        _inboundSlot = inboundSlot;
         _inboundListener = new InboundListener();
         _outboundListener = new OutboundListener();
     }
@@ -560,6 +571,8 @@ public class NTCPConnection implements Closeable {
     private synchronized NTCPConnection locked_close(boolean allowRequeue) {
         if (_chan != null) try { _chan.close(); } catch (IOException ioe) { }
         if (_conKey != null) _conKey.cancel();
+        if (_inboundSlot != null)
+            _transport.getPumper().releaseInboundSlot(_inboundSlot);
         _establishState = EstablishBase.FAILED;
         NTCPConnection old = _transport.removeCon(this);
         _transport.getReader().connectionClosed(this);
@@ -579,6 +592,7 @@ public class NTCPConnection implements Closeable {
         List<OutNetMessage> pending = new ArrayList<OutNetMessage>();
         synchronized(_writeLock) {
             _writeBufs.clear();
+            _coverWriteBuf = null;
             _outbound.drainTo(pending);
             if (!_currentOutbound.isEmpty())
                 pending.addAll(_currentOutbound);
@@ -874,6 +888,22 @@ public class NTCPConnection implements Closeable {
         sendRouterInfo(ri, shouldFlood);
     }
 
+    /** Queue one padding-only frame on an established outbound connection with no pending writes. */
+    void sendCoverTraffic() {
+        synchronized (_writeLock) {
+            SelectionKey key = _conKey;
+            if (_isInbound || _closed.get() || !isEstablished() || _sender == null ||
+                _proxyHandshake != null || key == null || !key.isValid() ||
+                !_writeBufs.isEmpty() || !_bwOutRequests.isEmpty() ||
+                !_outbound.isEmpty() || !_currentOutbound.isEmpty())
+                return;
+
+            int padding = COVER_PADDING_MIN + _context.random().nextInt(COVER_PADDING_MAX - COVER_PADDING_MIN + 1);
+            Block block = new NTCP2Payload.PaddingBlock(_context, padding);
+            sendNTCP2(new byte[block.getTotalLength()], Collections.singletonList(block), true);
+        }
+    }
+
     /**
      *  NTCP2 only
      *
@@ -976,6 +1006,10 @@ public class NTCPConnection implements Closeable {
      *  @since 0.9.36
      */
     private void sendNTCP2(byte[] tmp, List<Block> blocks) {
+        sendNTCP2(tmp, blocks, false);
+    }
+
+    private void sendNTCP2(byte[] tmp, List<Block> blocks, boolean coverTraffic) {
         int payloadlen = NTCP2Payload.writePayload(tmp, 0, blocks);
         int framelen = payloadlen + OutboundNTCP2State.MAC_SIZE;
         // TODO use a buffer
@@ -987,6 +1021,9 @@ public class NTCPConnection implements Closeable {
                     _log.info("sender gone", new Exception());
                 return;
             }
+            // Skip optional frames before advancing the encryption nonce or length mask.
+            if (coverTraffic && !_context.bandwidthLimiter().tryAllocateOutbound(enc.length))
+                return;
             try {
                 _sender.encryptWithAd(null, tmp, 0, enc, 2, payloadlen);
             } catch (GeneralSecurityException gse) {
@@ -999,7 +1036,13 @@ public class NTCPConnection implements Closeable {
             toLong8LE(_sendSipIV, 0, sipIV);
             enc[0] = (byte) ((framelen >> 8) ^ (sipIV >> 8));
             enc[1] = (byte) (framelen ^ sipIV);
-            wantsWrite(enc);
+            if (coverTraffic) {
+                _coverWriteBuf = ByteBuffer.wrap(enc);
+                _writeBufs.offer(_coverWriteBuf);
+                _transport.getPumper().wantsWrite(this);
+            } else {
+                wantsWrite(enc);
+            }
         }
 
         if (_log.shouldDebug()) {
@@ -1068,12 +1111,15 @@ public class NTCPConnection implements Closeable {
      */
     private class OutboundListener implements FIFOBandwidthLimiter.CompleteListener {
         public void complete(FIFOBandwidthLimiter.Request req) {
-            removeOBRequest(req);
-            ByteBuffer buf = (ByteBuffer)req.attachment();
-            if (!_closed.get()) {
-                _context.statManager().addRateData("ntcp.throttledWriteComplete", (_context.clock().now()-req.getRequestTime()));
-                write(buf);
+            if (_closed.get())
+                return;
+            synchronized (_writeLock) {
+                if (!_bwOutRequests.remove(req) || _closed.get())
+                    return;
+                _writeBufs.offer((ByteBuffer) req.attachment());
             }
+            _context.statManager().addRateData("ntcp.throttledWriteComplete", (_context.clock().now()-req.getRequestTime()));
+            flushWrite();
         }
     }
 
@@ -1085,14 +1131,6 @@ public class NTCPConnection implements Closeable {
         _bwInRequests.add(req);
     }
     
-    private void removeOBRequest(FIFOBandwidthLimiter.Request req) {
-        _bwOutRequests.remove(req);
-    }
-
-    private void addOBRequest(FIFOBandwidthLimiter.Request req) {
-        _bwOutRequests.add(req);
-    }
-
     /**
      *  Call when there is data ready to write.
      *  If we have bandwidth, calls write() which calls EventPumnper.wantsWrite(con).
@@ -1139,8 +1177,9 @@ public class NTCPConnection implements Closeable {
     /** ditto for writes */
     private void queuedWrite(ByteBuffer buf, FIFOBandwidthLimiter.Request req) {
         req.attach(buf);
+        // Setting the listener can complete this request immediately.
+        _bwOutRequests.add(req);
         req.setCompleteListener(_outboundListener);
-        addOBRequest(req);
     }
     
     /**
@@ -1179,6 +1218,10 @@ public class NTCPConnection implements Closeable {
      */
     private void write(ByteBuffer buf) {
         _writeBufs.offer(buf);
+        flushWrite();
+    }
+
+    private void flushWrite() {
         EventPumper pumper = _transport.getPumper();
         if (_isInbound || isEstablished()) {
             // Attempt to write directly
@@ -1236,6 +1279,11 @@ public class NTCPConnection implements Closeable {
             updateStats();
         }
         _writeBufs.remove(buf);
+        if (buf == _coverWriteBuf) {
+            _coverWriteBuf = null;
+            _context.statManager().addRateData("ntcp.coverTraffic", buf.capacity());
+            return;
+        }
         if (clearMessage) {
             List<OutNetMessage> msgs = null;
             if (!_currentOutbound.isEmpty()) {

@@ -57,7 +57,8 @@ public class SOCKSUDPUnwrapper implements Source, Sink {
             return;
         }
 
-        cache.put(new I2PSocketAddress(dest, toPort), h);
+        int remotePort = h.getPort();
+        cache.put(new I2PSocketAddress(dest, remotePort), h);
 
         int headerlen = h.getBytes().length;
         byte unwrapped[] = new byte[data.length - headerlen];
@@ -65,6 +66,6 @@ public class SOCKSUDPUnwrapper implements Source, Sink {
         // We pass the local DatagramSocket's port through as the I2CP from port,
         // so that it will come back as the toPort in the reply,
         // and MultiSink will send it to the right SOCKSUDPWrapper/SOCKSUDPPort
-        this.sink.send(dest, fromPort, h.getPort(), unwrapped);
+        this.sink.send(dest, fromPort, remotePort, unwrapped);
     }
 }

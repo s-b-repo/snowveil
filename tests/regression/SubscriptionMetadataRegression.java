@@ -43,6 +43,16 @@ public final class SubscriptionMetadataRegression {
         check("Addressbook preserves the last-fetched timestamp for a mixed-case URL",
               Files.readString(fetched).contains("1704067200000"),
               "the last-fetched timestamp was reset to zero");
+
+        Path local = directory.resolve("local-subscription.txt");
+        Files.writeString(local, "# Local subscription used by the regression\n", StandardCharsets.UTF_8);
+        Files.writeString(locations, "file:" + local + "\n", StandardCharsets.UTF_8);
+        SubscriptionList localSubscriptions = new SubscriptionList(locations.toFile(), etags.toFile(),
+                modified.toFile(), fetched.toFile(), 0, Collections.emptyList(), "127.0.0.1", 4444);
+        AddressBook localBook = localSubscriptions.iterator().next();
+        localBook.delete();
+        check("Addressbook preserves a local subscription file after cleanup",
+              Files.isRegularFile(local), "cleanup deleted the original subscription file");
     }
     private static void check(String name, boolean success, String detail) {
         checks++;

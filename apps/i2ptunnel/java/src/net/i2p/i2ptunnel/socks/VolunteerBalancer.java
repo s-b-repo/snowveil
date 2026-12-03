@@ -2,10 +2,12 @@ package net.i2p.i2ptunnel.socks;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.concurrent.ConcurrentHashMap;
+
+import net.i2p.util.LHMCache;
 
 /**
  *  Spreads Tor connections across volunteer exits (I2P destinations that lead
@@ -28,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class VolunteerBalancer {
     static final long BASE_BACKOFF = 30*1000;
     static final long MAX_BACKOFF = 30*60*1000;
+    private static final int MAX_IDLE_VOLUNTEERS = 256;
     private static final double ALPHA = 0.3;
     /** score for a volunteer never measured: optimistic, so it gets tried */
     private static final double UNTRIED_MS = 1;
@@ -39,48 +42,51 @@ final class VolunteerBalancer {
         int open;
     }
 
-    private final Map<String, State> _states = new ConcurrentHashMap<String, State>(8);
+    // Guard both maps with this object's monitor. Only idle state can be evicted.
+    private final Map<String, State> _active = new HashMap<String, State>(8);
+    private final Map<String, State> _idle = new LHMCache<String, State>(MAX_IDLE_VOLUNTEERS);
     private final Random _random;
 
     VolunteerBalancer(Random random) {
         _random = random;
     }
 
+    private State findState(String name) {
+        State s = _active.get(name);
+        return s != null ? s : _idle.get(name);
+    }
+
     private State state(String name) {
-        State s = _states.get(name);
+        State s = findState(name);
         if (s == null) {
             s = new State();
-            State old = ((ConcurrentHashMap<String, State>) _states).putIfAbsent(name, s);
-            if (old != null)
-                s = old;
+            _idle.put(name, s);
         }
         return s;
     }
 
     /** lower is better */
-    double score(String name) {
-        State s = state(name);
-        synchronized (s) {
-            double ms = s.ewmaMs < 0 ? UNTRIED_MS : s.ewmaMs;
-            return ms * (1 + s.open);
-        }
+    synchronized double score(String name) {
+        State s = findState(name);
+        if (s == null)
+            return UNTRIED_MS;
+        double ms = s.ewmaMs < 0 ? UNTRIED_MS : s.ewmaMs;
+        return ms * (1 + s.open);
     }
 
     /**
      *  @param now current time
      *  @return the candidates in the order to try them, usable ones first
      */
-    List<String> order(List<String> candidates, long now) {
+    synchronized List<String> order(List<String> candidates, long now) {
         List<String> usable = new ArrayList<String>(candidates.size());
         List<String> waiting = new ArrayList<String>(candidates.size());
         for (String c : candidates) {
-            State s = state(c);
-            synchronized (s) {
-                if (s.backoffUntil <= now)
-                    usable.add(c);
-                else
-                    waiting.add(c);
-            }
+            State s = findState(c);
+            if (s == null || s.backoffUntil <= now)
+                usable.add(c);
+            else
+                waiting.add(c);
         }
         List<String> rv = new ArrayList<String>(candidates.size());
         while (!usable.isEmpty()) {
@@ -97,7 +103,7 @@ final class VolunteerBalancer {
         }
         waiting.sort(new Comparator<String>() {
             public int compare(String x, String y) {
-                return Long.compare(state(x).backoffUntil, state(y).backoffUntil);
+                return Long.compare(findState(x).backoffUntil, findState(y).backoffUntil);
             }
         });
         rv.addAll(waiting);
@@ -105,45 +111,45 @@ final class VolunteerBalancer {
     }
 
     /** A stream through this volunteer is being opened */
-    void started(String name) {
-        State s = state(name);
-        synchronized (s) {
-            s.open++;
+    synchronized void started(String name) {
+        State s = _active.get(name);
+        if (s == null) {
+            s = _idle.remove(name);
+            if (s == null)
+                s = new State();
+            _active.put(name, s);
         }
+        s.open++;
     }
 
     /** A stream through this volunteer closed or failed to open */
-    void finished(String name) {
-        State s = state(name);
-        synchronized (s) {
-            if (s.open > 0)
-                s.open--;
+    synchronized void finished(String name) {
+        State s = _active.get(name);
+        if (s != null && --s.open == 0) {
+            _active.remove(name);
+            _idle.put(name, s);
         }
     }
 
-    void success(String name, long connectMs) {
+    synchronized void success(String name, long connectMs) {
         State s = state(name);
-        synchronized (s) {
-            s.ewmaMs = s.ewmaMs < 0 ? connectMs : ALPHA * connectMs + (1 - ALPHA) * s.ewmaMs;
-            s.failures = 0;
-            s.backoffUntil = 0;
-        }
+        s.ewmaMs = s.ewmaMs < 0 ? connectMs : ALPHA * connectMs + (1 - ALPHA) * s.ewmaMs;
+        s.failures = 0;
+        s.backoffUntil = 0;
     }
 
-    void failure(String name, long now) {
+    synchronized void failure(String name, long now) {
         State s = state(name);
-        synchronized (s) {
-            s.failures++;
-            int shift = Math.min(s.failures - 1, 20);
-            s.backoffUntil = now + Math.min(MAX_BACKOFF, BASE_BACKOFF << shift);
-        }
+        s.failures++;
+        int shift = Math.min(s.failures - 1, 20);
+        s.backoffUntil = now + Math.min(MAX_BACKOFF, BASE_BACKOFF << shift);
     }
 
     /** for tests and status */
-    State snapshot(String name) {
-        State s = state(name);
+    synchronized State snapshot(String name) {
+        State s = findState(name);
         State rv = new State();
-        synchronized (s) {
+        if (s != null) {
             rv.ewmaMs = s.ewmaMs;
             rv.failures = s.failures;
             rv.backoffUntil = s.backoffUntil;

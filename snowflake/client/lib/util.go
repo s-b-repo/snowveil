@@ -9,27 +9,18 @@ const (
 	LogTimeInterval = 5 * time.Second
 )
 
-type bytesLogger interface {
-	addOutbound(int64)
-	addInbound(int64)
-}
-
-// Default bytesLogger does nothing.
-type bytesNullLogger struct{}
-
-func (b bytesNullLogger) addOutbound(amount int64) {}
-func (b bytesNullLogger) addInbound(amount int64)  {}
-
 // bytesSyncLogger uses channels to safely log from multiple sources with output
-// occuring at reasonable intervals.
+// occurring at regular intervals.
 type bytesSyncLogger struct {
+	done         <-chan struct{}
 	outboundChan chan int64
 	inboundChan  chan int64
 }
 
-// newBytesSyncLogger returns a new bytesSyncLogger and starts it loggin.
-func newBytesSyncLogger() *bytesSyncLogger {
+// newBytesSyncLogger logs until done is closed.
+func newBytesSyncLogger(done <-chan struct{}) *bytesSyncLogger {
 	b := &bytesSyncLogger{
+		done:         done,
 		outboundChan: make(chan int64, 5),
 		inboundChan:  make(chan int64, 5),
 	}
@@ -41,8 +32,11 @@ func (b *bytesSyncLogger) log() {
 	var outbound, inbound int64
 	var outEvents, inEvents int
 	ticker := time.NewTicker(LogTimeInterval)
+	defer ticker.Stop()
 	for {
 		select {
+		case <-b.done:
+			return
 		case <-ticker.C:
 			if outEvents > 0 || inEvents > 0 {
 				log.Printf("Traffic Bytes (in|out): %d | %d -- (%d OnMessages, %d Sends)",
@@ -63,9 +57,15 @@ func (b *bytesSyncLogger) log() {
 }
 
 func (b *bytesSyncLogger) addOutbound(amount int64) {
-	b.outboundChan <- amount
+	select {
+	case <-b.done:
+	case b.outboundChan <- amount:
+	}
 }
 
 func (b *bytesSyncLogger) addInbound(amount int64) {
-	b.inboundChan <- amount
+	select {
+	case <-b.done:
+	case b.inboundChan <- amount:
+	}
 }

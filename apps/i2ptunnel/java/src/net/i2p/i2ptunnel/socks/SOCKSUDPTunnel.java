@@ -2,10 +2,8 @@ package net.i2p.i2ptunnel.socks;
 
 import java.net.InetAddress;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.Iterator;
 import java.util.Map;
 
-import net.i2p.data.Destination;
 import net.i2p.i2ptunnel.I2PTunnel;
 import net.i2p.i2ptunnel.udpTunnel.I2PTunnelUDPClientBase;
 
@@ -47,11 +45,24 @@ public class SOCKSUDPTunnel extends I2PTunnelUDPClientBase {
 
     /** @return the UDP port number */
     public int add(InetAddress host, int port) {
-        SOCKSUDPPort sup = new SOCKSUDPPort(host, port, ports);
-        this.ports.put(Integer.valueOf(sup.getPort()), sup);
-        sup.setSink(this);
-        sup.start();
-        return sup.getPort();
+        return add(null, host, port);
+    }
+
+    int add(InetAddress local, InetAddress host, int port) {
+        SOCKSUDPPort sup = new SOCKSUDPPort(local, host, port);
+        Integer relayPort = Integer.valueOf(sup.getPort());
+        if (this.ports.putIfAbsent(relayPort, sup) != null) {
+            sup.stop();
+            throw new IllegalStateException("SOCKS UDP relay port already registered");
+        }
+        try {
+            sup.setSink(this);
+            sup.start();
+        } catch (RuntimeException e) {
+            remove(relayPort);
+            throw e;
+        }
+        return relayPort.intValue();
     }
 
     public void remove(Integer port) {

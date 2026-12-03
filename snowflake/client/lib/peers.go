@@ -2,6 +2,7 @@ package snowflake_client
 
 import (
 	"container/list"
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -21,7 +22,7 @@ import (
 // version of Snowflake)
 type Peers struct {
 	Tongue
-	bytesLogger bytesLogger
+	bytesLogger *bytesSyncLogger
 
 	snowflakeChan chan *WebRTCPeer
 	activePeers   *list.List
@@ -80,17 +81,24 @@ func (p *Peers) Collect() (*WebRTCPeer, error) {
 // Pop blocks until an available, valid snowflake appears.
 // Pop will return nil after End has been called.
 func (p *Peers) Pop() *WebRTCPeer {
+	return p.popContext(context.Background())
+}
+
+func (p *Peers) popContext(ctx context.Context) *WebRTCPeer {
 	for {
-		snowflake, ok := <-p.snowflakeChan
-		if !ok {
+		select {
+		case <-ctx.Done():
 			return nil
+		case snowflake, ok := <-p.snowflakeChan:
+			if !ok {
+				return nil
+			}
+			if snowflake.Closed() {
+				continue
+			}
+			snowflake.bytesLogger.Store(p.bytesLogger)
+			return snowflake
 		}
-		if snowflake.Closed() {
-			continue
-		}
-		// Set to use the same rate-limited traffic logger to keep consistency.
-		snowflake.bytesLogger = p.bytesLogger
-		return snowflake
 	}
 }
 

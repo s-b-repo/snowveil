@@ -6,6 +6,7 @@
  */
 package net.i2p.i2ptunnel.socks;
 
+import java.io.IOException;
 import java.net.Socket;
 import java.util.Properties;
 
@@ -36,6 +37,7 @@ abstract class SOCKSServer {
     protected final Socket clientSock;
     protected final Properties props;
     protected final Log _log;
+    protected final boolean _i2pOnly;
 
     /** @since 0.9.27 */
     protected SOCKSServer(I2PAppContext ctx, Socket clientSock, Properties props) {
@@ -43,6 +45,7 @@ abstract class SOCKSServer {
         this.clientSock = clientSock;
         this.props = props;
         _log = ctx.logManager().getLog(getClass());
+        _i2pOnly = Boolean.parseBoolean(props.getProperty(I2PSOCKSTunnel.PROP_I2P_ONLY));
     }
 
     /**
@@ -54,7 +57,7 @@ abstract class SOCKSServer {
      * @since 0.9.5
      */
     protected String getMappedDomainNameForIP(String ip) {
-        if (props.containsKey(PROP_MAPPING_PREFIX + ip))
+        if (!_i2pOnly && props.containsKey(PROP_MAPPING_PREFIX + ip))
             return props.getProperty(PROP_MAPPING_PREFIX + ip);
         return null;
     }
@@ -77,6 +80,18 @@ abstract class SOCKSServer {
      * Confirm to the client that the connection has succeeded
      */
     protected abstract void confirmConnection() throws SOCKSException;
+
+    /**
+     * Confirm the connection before passing ownership of the destination socket to the caller.
+     */
+    protected final void confirmConnection(I2PSocket destination) throws SOCKSException {
+        try {
+            confirmConnection();
+        } catch (SOCKSException | RuntimeException e) {
+            try { destination.close(); } catch (IOException ioe) {}
+            throw e;
+        }
+    }
 
     /**
      * Get an I2PSocket that can be used to send/receive 8-bit clean data

@@ -50,6 +50,9 @@ class SOCKSServerFactory {
             switch (socksVer) {
             case 0x04:
                 // SOCKS version 4/4a
+                if (I2PSOCKSTunnel.isTorTransport(props)) {
+                    throw new SOCKSException("Tor transport requires SOCKS 5");
+                }
                 if (Boolean.parseBoolean(props.getProperty(I2PTunnelHTTPClientBase.PROP_AUTH))) {
                     throw new SOCKSException("SOCKS 4/4a not supported when authorization is required");
                 }

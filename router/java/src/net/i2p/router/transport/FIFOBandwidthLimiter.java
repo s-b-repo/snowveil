@@ -262,6 +262,15 @@ public class FIFOBandwidthLimiter {
         return req;
     }
 
+    /** Allocate bandwidth for optional traffic only when it can be granted immediately. */
+    public boolean tryAllocateOutbound(int bytesOut) {
+        if (bytesOut <= 0)
+            return false;
+        synchronized (_pendingOutboundRequests) {
+            return shortcutSatisfyOutboundRequest(bytesOut);
+        }
+    }
+
     private void requestOutbound(SimpleRequest req, int bytesOut, String purpose) {
         // don't init twice - uncomment if we make public again?
         //req.init(0, bytesOut, purpose);

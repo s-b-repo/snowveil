@@ -2,12 +2,15 @@ package net.i2p.i2ptunnel.socks;
 
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.util.concurrent.ConcurrentHashMap;
+import java.net.InetSocketAddress;
+import java.net.SocketException;
+import java.util.Collections;
 import java.util.Map;
 
 import net.i2p.client.streaming.I2PSocketAddress;
 import net.i2p.data.Destination;
 import net.i2p.i2ptunnel.udp.*;
+import net.i2p.util.LHMCache;
 
 /**
  * Implements a UDP port and Socks encapsulation / decapsulation.
@@ -26,23 +29,37 @@ import net.i2p.i2ptunnel.udp.*;
  * @author zzz
  */
 public class SOCKSUDPPort implements Source, Sink {
+    private static final int MAX_REPLY_HEADERS = 256;
     private final UDPSink udpsink;
     private final UDPSource udpsource;
     private final SOCKSUDPWrapper wrapper;
     private final SOCKSUDPUnwrapper unwrapper;
 
     public SOCKSUDPPort(InetAddress host, int port, Map<Integer, SOCKSUDPPort> replyMap) {
+        this(null, host, port);
+    }
+
+    SOCKSUDPPort(InetAddress local, InetAddress host, int port) {
 
         // this passes the host and port from UDPUnwrapper to UDPWrapper
-        Map<I2PSocketAddress, SOCKSHeader> cache = new ConcurrentHashMap<I2PSocketAddress, SOCKSHeader>(4);
+        Map<I2PSocketAddress, SOCKSHeader> cache = Collections.synchronizedMap(
+                new LHMCache<I2PSocketAddress, SOCKSHeader>(MAX_REPLY_HEADERS));
 
         // rcv from I2P and send to a port
         this.wrapper = new SOCKSUDPWrapper(cache);
-        this.udpsink = new UDPSink(host, port);
+        DatagramSocket sock = null;
+        try {
+            sock = new DatagramSocket(new InetSocketAddress(local, 0));
+            sock.connect(new InetSocketAddress(host, port));
+        } catch (SocketException | RuntimeException e) {
+            if (sock != null)
+                sock.close();
+            throw new IllegalArgumentException("failed to open UDP relay", e);
+        }
+        this.udpsink = new UDPSink(sock, host, port);
         this.wrapper.setSink(this.udpsink);
         
         // rcv from the same port and send to I2P
-        DatagramSocket sock = this.udpsink.getSocket();
         this.udpsource = new UDPSource(sock);
         this.unwrapper = new SOCKSUDPUnwrapper(cache);
         this.udpsource.setSink(this.unwrapper);
@@ -63,7 +80,6 @@ public class SOCKSUDPPort implements Source, Sink {
     }
 
     public void stop() {
-        this.udpsink.stop();
         this.udpsource.stop();
     }
 

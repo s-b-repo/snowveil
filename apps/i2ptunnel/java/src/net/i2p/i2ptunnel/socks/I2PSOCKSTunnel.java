@@ -46,6 +46,8 @@ public class I2PSOCKSTunnel extends I2PTunnelClientBase {
     public static final String AUTH_REALM = "I2P SOCKS Proxy";
     /** @since 0.9.57 */
     public static final String PROP_OUTPROXY_TYPE = "outproxyType";
+    /** Restrict this tunnel to TCP connections to I2P hostnames. */
+    public static final String PROP_I2P_ONLY = "i2ptunnel.socks.i2pOnly";
 
     //public I2PSOCKSTunnel(int localPort, Logging l, boolean ownDest) {
     //	  I2PSOCKSTunnel(localPort, l, ownDest, (EventDispatcher)null);
@@ -67,7 +69,7 @@ public class I2PSOCKSTunnel extends I2PTunnelClientBase {
         setName("SOCKS Proxy on " + tunnel.listenHost + ':' + localPort);
         proxies = new HashMap<String, List<String>>(1);
         parseOptions();
-        if (Boolean.parseBoolean(opts.getProperty(PROP_TOR_PT))) {
+        if (isTorTransport(opts)) {
             // Loop: Tor needs this tunnel to reach its bridge, and this router would need that Tor
             String ntcpProxy = _context.getProperty("i2np.ntcp.proxy");
             if (ntcpProxy != null && ntcpProxy.trim().length() > 0)
@@ -86,6 +88,11 @@ public class I2PSOCKSTunnel extends I2PTunnelClientBase {
      */
     public static final String PROP_TOR_PT = "i2ptunnel.socks.torPT";
     private volatile VolunteerBalancer _volunteers;
+
+    static boolean isTorTransport(Properties options) {
+        return Boolean.parseBoolean(options.getProperty(PROP_TOR_PT)) &&
+               !Boolean.parseBoolean(options.getProperty(PROP_I2P_ONLY));
+    }
 
     /** @since 0.9.72 */
     VolunteerBalancer getVolunteerBalancer() {

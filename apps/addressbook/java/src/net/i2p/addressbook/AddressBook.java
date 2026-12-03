@@ -50,6 +50,7 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
     /** either addresses or subFile will be non-null, but not both */
     private final Map<String, HostTxtEntry> addresses;
     private final File subFile;
+    private final boolean ownsSubFile;
     private boolean modified;
     private static final boolean DEBUG = false;
 
@@ -83,33 +84,10 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
     public AddressBook(Map<String, HostTxtEntry> addresses) {
         this.addresses = addresses;
         this.subFile = null;
+        this.ownsSubFile = false;
         this.location = null;
     }
 
-    /*
-     * Construct an AddressBook from the contents of the file at url. If the
-     * remote file cannot be read, construct an empty AddressBook
-     * 
-     * @param url
-     *            A URL pointing at a file with lines in the format "key=value",
-     *            where key is a human readable name, and value is a base64 i2p
-     *            destination.
-     */
-/* unused
-    public AddressBook(String url, String proxyHost, int proxyPort) {
-        this.location = url;
-        EepGet get = new EepGet(I2PAppContext.getGlobalContext(), true,
-                proxyHost, proxyPort, 0, "addressbook.tmp", url, true, 
-                null);
-        get.fetch();
-        try {
-            this.addresses = ConfigParser.parse(new File("addressbook.tmp"));
-        } catch (IOException exp) {
-            this.addresses = new HashMap();
-        }
-        new File("addressbook.tmp").delete();
-    }
-*/
     static final long MAX_SUB_SIZE = 5 * 1024 * 1024l; //about 8,000 hosts
 
     /**
@@ -163,6 +141,7 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
         }
         this.addresses = a;
         this.subFile = subf;
+        this.ownsSubFile = subf != null;
         this.location = subscription.getLocation();
     }
 
@@ -187,6 +166,7 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
         }
         this.addresses = a;
         this.subFile = null;
+        this.ownsSubFile = false;
     }
 
     /**
@@ -199,6 +179,7 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
         this.location = testsubfile;
         this.addresses = null;
         this.subFile = new File(testsubfile);
+        this.ownsSubFile = false;
     }
 
     /**
@@ -221,7 +202,7 @@ class AddressBook implements Iterable<Map.Entry<String, HostTxtEntry>> {
      * @since 0.8.7
      */
     public void delete() {
-        if (this.subFile != null) {
+        if (this.ownsSubFile) {
             this.subFile.delete();
         } else if (this.addresses != null) {
             try {

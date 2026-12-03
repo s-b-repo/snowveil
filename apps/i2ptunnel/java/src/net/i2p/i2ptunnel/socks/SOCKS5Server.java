@@ -12,10 +12,12 @@ import java.io.DataOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.IDN;
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.net.UnknownHostException;
-import java.util.ArrayList;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -24,8 +26,6 @@ import java.util.Properties;
 
 import net.i2p.I2PAppContext;
 import net.i2p.I2PException;
-import net.i2p.app.ClientApp;
-import net.i2p.app.ClientAppManager;
 import net.i2p.app.Outproxy;
 import net.i2p.client.naming.NamingService;
 import net.i2p.client.streaming.I2PSocket;
@@ -81,7 +81,7 @@ class SOCKS5Server extends SOCKSServer {
      */
     public SOCKS5Server(I2PAppContext ctx, Socket clientSock, Properties props) {
         super(ctx, clientSock, props);
-        _torPT = Boolean.parseBoolean(props.getProperty(I2PSOCKSTunnel.PROP_TOR_PT));
+        _torPT = !_i2pOnly && I2PSOCKSTunnel.isTorTransport(props);
         // In Tor transport mode the username and password carry the bridge line's arguments
         this.authRequired = !_torPT &&
                     Boolean.parseBoolean(props.getProperty(I2PTunnelHTTPClientBase.PROP_AUTH));
@@ -132,11 +132,10 @@ class SOCKS5Server extends SOCKSServer {
 
         for (int i = 0; i < nMethods; ++i) {
             int meth = in.readUnsignedByte();
-            if (((!authRequired) && meth == Method.NO_AUTH_REQUIRED) ||
-                meth == Method.USERNAME_PASSWORD) {
-                // That's fine, we do support this method
-                method  = meth;
-                // keep first supported match, keep consuming
+            if (method == Method.NO_ACCEPTABLE_METHODS &&
+                (meth == Method.USERNAME_PASSWORD ||
+                 (!_torPT && !authRequired && meth == Method.NO_AUTH_REQUIRED))) {
+                method = meth;
             }
         }
 
@@ -230,6 +229,10 @@ class SOCKS5Server extends SOCKSServer {
         }
 
         int command = in.readUnsignedByte();
+        if ((_i2pOnly || _torPT) && command != Command.CONNECT) {
+            sendRequestReply(Reply.COMMAND_NOT_SUPPORTED, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
+            throw new SOCKSException("TCP CONNECT required by this SOCKS tunnel");
+        }
         switch (command) {
           case Command.CONNECT:
             break;
@@ -284,7 +287,7 @@ class SOCKS5Server extends SOCKSServer {
                     _log.debug("IPV4 address " + connHostName + " was mapped to domain name " + mappedDomainName);
                 addressType = AddressType.DOMAINNAME;
                 connHostName = mappedDomainName;
-            } else if (command != Command.UDP_ASSOCIATE) {
+            } else if (!_i2pOnly && command != Command.UDP_ASSOCIATE) {
                 if (_log.shouldWarn())
                     _log.warn("IPV4 address type in request: " + connHostName + ". Is your client secure?");
             }
@@ -323,7 +326,7 @@ class SOCKS5Server extends SOCKSServer {
                     throw new SOCKSException("ignore");
                 }
                 //if (host.startsWith("4fff:")) {
-                if (host.startsWith("255.")) {
+                if (!_i2pOnly && host.startsWith("255.")) {
                 // For Tor, where hostname was sent previously in the RESOLVE
                     synchronized(_torCache) {
                         connHostName = _torCache.get(host);
@@ -338,19 +341,18 @@ class SOCKS5Server extends SOCKSServer {
                     connHostName = host;
                 }
             }
-            if (_log.shouldDebug())
+            if (!_i2pOnly && _log.shouldDebug())
                 _log.debug("DOMAINNAME address type in request: " + connHostName);
             break;
 
-          case AddressType.IPV6:
-            if (command != Command.UDP_ASSOCIATE) {
-                byte[] ip = new byte[16];
-                in.readFully(ip);
-                connHostName = Addresses.toString(ip);
-                if (_log.shouldWarn())
-                    _log.warn("IPV6 address type in request! Is your client secure?");
-            }
+          case AddressType.IPV6: {
+            byte[] ip = new byte[16];
+            in.readFully(ip);
+            connHostName = Addresses.toString(ip);
+            if (!_i2pOnly && command != Command.UDP_ASSOCIATE && _log.shouldWarn())
+                _log.warn("IPV6 address type in request! Is your client secure?");
             break;
+          }
 
           default:
             if (_log.shouldDebug())
@@ -365,6 +367,10 @@ class SOCKS5Server extends SOCKSServer {
                 _log.debug("trying to connect to TCP port 0?  Dropping!");
             sendRequestReply(Reply.CONNECTION_NOT_ALLOWED_BY_RULESET, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
             throw new SOCKSException("Invalid port number in request");
+        }
+        if (_i2pOnly && !NamingService.isI2PHost(connHostName)) {
+            sendRequestReply(Reply.CONNECTION_NOT_ALLOWED_BY_RULESET, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
+            throw new SOCKSException("I2P hostname required by this SOCKS tunnel");
         }
         return command;
     }
@@ -576,8 +582,6 @@ class SOCKS5Server extends SOCKSServer {
                     }
                 }
             }
-            confirmConnection();
-            _log.debug("connection confirmed - exchanging data...");
         } catch (DataFormatException e) {
             if (_log.shouldLog(Log.WARN))
                 _log.warn("socks error", e);
@@ -601,16 +605,11 @@ class SOCKS5Server extends SOCKSServer {
             throw new SOCKSException("Connection error", e);
         }
 
+        confirmConnection(destSock);
+        _log.debug("connection confirmed - exchanging data...");
         return destSock;
     }
 
-    /**
-     *  Act as a SOCKS 5 client to connect to an outproxy
-     *  Caller must send success or error to local socks client.
-     *
-     *  @return open socket or throws error
-     *  @since 0.8.2
-     */
     /**
      *  Tor transport mode. Tor's CONNECT target is a placeholder from the bridge
      *  line; the destinations are in the transport arguments. Try up to three
@@ -646,22 +645,29 @@ class SOCKS5Server extends SOCKSServer {
             }
             long start = _context.clock().now();
             vb.started(name);
+            I2PSocket sock;
             try {
                 I2PSocketOptions opts = t.buildOptions(new Properties());
-                I2PSocket sock = t.createI2PSocket(dest, opts);
-                long ms = _context.clock().now() - start;
-                vb.success(name, ms);
-                _volunteer = name;
-                if (_log.shouldInfo())
-                    _log.info("Tor transport: connected through volunteer " + name + " in " + ms + " ms");
-                confirmConnection();
-                return sock;
+                sock = t.createI2PSocket(dest, opts);
             } catch (I2PException | IOException | RuntimeException e) {
                 vb.finished(name);
                 vb.failure(name, _context.clock().now());
                 if (_log.shouldWarn())
                     _log.warn("Tor transport: volunteer " + name + " failed: " + e.getMessage());
+                continue;
             }
+            long ms = _context.clock().now() - start;
+            vb.success(name, ms);
+            try {
+                confirmConnection(sock);
+            } catch (SOCKSException | RuntimeException e) {
+                vb.finished(name);
+                throw e;
+            }
+            _volunteer = name;
+            if (_log.shouldInfo())
+                _log.info("Tor transport: connected through volunteer " + name + " in " + ms + " ms");
+            return sock;
         }
         try {
             sendRequestReply(Reply.HOST_UNREACHABLE, AddressType.DOMAINNAME, null, "0.0.0.0", 0, out);
@@ -674,10 +680,16 @@ class SOCKS5Server extends SOCKSServer {
      *  @since 0.9.72
      */
     void connectionClosed(I2PSOCKSTunnel t) {
-        if (_volunteer != null)
+        if (_volunteer != null) {
             t.getVolunteerBalancer().finished(_volunteer);
+            _volunteer = null;
+        }
     }
 
+    /**
+     *  Connect to the outproxy and finish its handshake before returning the socket.
+     *  The caller sends the reply to the local SOCKS client.
+     */
     private I2PSocket outproxyConnect(I2PSOCKSTunnel tun, String proxy) throws IOException, I2PException {
         Properties overrides = new Properties();
         overrides.setProperty("option.i2p.streaming.connectDelay", "200");
@@ -746,19 +758,22 @@ class SOCKS5Server extends SOCKSServer {
      */
     public void httpsConnect(I2PSocket destSock, OutputStream pout, String connHostName,
                              int connPort, String configUser, String configPW) throws IOException {
+        String authority;
+        try {
+            String host = connHostName.indexOf(':') >= 0 ? connHostName :
+                          IDN.toASCII(connHostName, IDN.USE_STD3_ASCII_RULES);
+            URI target = new URI("http", null, host, connPort, null, null, null);
+            if (target.getHost() == null || target.getPort() != connPort || target.getRawUserInfo() != null ||
+                !target.getRawPath().isEmpty() || target.getRawQuery() != null || target.getRawFragment() != null) {
+                throw new SOCKSException("Invalid outproxy CONNECT target");
+            }
+            authority = target.getRawAuthority();
+        } catch (IllegalArgumentException | URISyntaxException badTarget) {
+            throw new SOCKSException("Invalid outproxy CONNECT target");
+        }
         StringBuilder buf = new StringBuilder(64);
-        buf.append("CONNECT ");
-        boolean v6 = connHostName.contains(":");
-        if (v6)
-            buf.append('[');
-        buf.append(connHostName);
-        if (v6)
-            buf.append(']');
-        buf.append(':');
-        buf.append(connPort);
-        buf.append(" HTTP/1.1\r\n\r\n");
-        if (_log.shouldDebug())
-            _log.debug("Request to outproxy: " + buf);
+        buf.append("CONNECT ").append(authority).append(" HTTP/1.1\r\n")
+           .append("Host: ").append(authority).append("\r\n\r\n");
         pout.write(DataHelper.getASCII(buf.toString()));
         pout.flush();
         // eat the response and headers
@@ -776,53 +791,29 @@ class SOCKS5Server extends SOCKSServer {
     // This isn't really the right place for this, we can't stop the tunnel once it starts.
     private static SOCKSUDPTunnel _tunnel;
     private static final Object _startLock = new Object();
-    private static final byte[] dummyIP = new byte[4];
 
     /**
-     * We got a UDP associate command.
-     * Loop here looking for more, never return normally,
-     * or else I2PSocksTunnel will create a streaming lib connection.
-     *
-     * Do UDP Socks clients actually send more than one Associate request?
-     * RFC 1928 isn't clear... maybe not.
+     * Keep the UDP relay allocated while this TCP control connection is open.
      */
-    private void handleUDP(DataInputStream in, DataOutputStream out) throws SOCKSException {
-        List<Integer> ports = new ArrayList<Integer>(1);
+    private void handleUDP(DataInputStream in, DataOutputStream out) throws IOException {
         synchronized (_startLock) {
             if (_tunnel == null) {
-                // tunnel options?
-                _tunnel = new SOCKSUDPTunnel(new I2PTunnel());
-                _tunnel.startRunning();
+                SOCKSUDPTunnel relay = new SOCKSUDPTunnel(new I2PTunnel());
+                relay.startRunning();
+                _tunnel = relay;
             }
         }
-        while (true) {
-            // Set it up. connHostName and connPort are the client's info.
-            InetAddress ia = null;
-            try {
-                ia = InetAddress.getByAddress(connHostName, dummyIP);
-            } catch (UnknownHostException uhe) {} // won't happen, no resolving done here
-            int myPort = _tunnel.add(ia, connPort);
-            ports.add(Integer.valueOf(myPort));
-            try {
-                sendRequestReply(Reply.SUCCEEDED, AddressType.IPV4, InetAddress.getByName("127.0.0.1"), null, myPort, out);
-            } catch (IOException ioe) { break; }
-
-            // wait for more ???
-            try {
-                int command = manageRequest(in, out);
-                // don't do this...
-                if (command != Command.UDP_ASSOCIATE)
-                    break;
-            } catch (IOException ioe) { break; }
+        InetAddress local = clientSock.getLocalAddress();
+        InetAddress client = clientSock.getInetAddress();
+        int myPort = _tunnel.add(local, client, connPort);
+        try {
+            int type = local instanceof Inet6Address ? AddressType.IPV6 : AddressType.IPV4;
+            sendRequestReply(Reply.SUCCEEDED, type, local, null, myPort, out);
+            // Wait for control-channel closure after granting the association.
+            in.read();
+        } finally {
+            _tunnel.remove(myPort);
         }
-
-        for (Integer i : ports)
-            _tunnel.remove(i);
-
-        // Prevent I2PSocksTunnel from calling getDestinationI2PSocket() above
-        // to create a streaming lib connection...
-        // This isn't very elegant...
-        //
         throw new SOCKSException("End of UDP Processing");
     }
 }

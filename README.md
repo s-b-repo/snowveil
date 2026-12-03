@@ -14,6 +14,9 @@ compatible: on the network an Enrogel router looks like any other I2P router.
 | Several proxies used together, fastest working one first, failing ones skipped | `i2np.ntcp.proxy=snowflake, tor://127.0.0.1:9050, socks5://127.0.0.1:10808` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#several-proxies-together) |
 | Peers spread over several Tor circuits, so no single exit sees them all | `i2np.ntcp.proxy.circuits=8` (default) | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#spreading-peers-over-tor-circuits) |
 | Clearnet and .onion traffic from the HTTP and SOCKS proxies out through Tor exits, one circuit per site | `i2p.tor.outproxy=true` | [SNOWFLAKE-AND-TOR.md](docs/SNOWFLAKE-AND-TOR.md#tor-exits-for-clearnet-traffic) |
+| SOCKS tunnel restricted to I2P, for Monero and other applications | `i2ptunnel.socks.i2pOnly=true` (per-tunnel custom option) | [I2P-only SOCKS for Monero](#i2p-only-socks-for-monero) |
+| Inbound NTCP2 connection limit per IPv4 address or IPv6 /64 | `i2np.ntcp.maxInboundPerIP=8` (default) | [Inbound NTCP2 connection limit](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#inbound-ntcp2-connection-limit) |
+| Encrypted cover traffic on quiet outbound NTCP2 connections | `i2np.ntcp.coverTraffic=true` | [NTCP2 cover traffic](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#ntcp2-cover-traffic) |
 | Unlisted I2P bridges: run one, or use only bridges and no reseed servers | `i2np.ntcp.bridge=true` / `i2np.ntcp.bridges=i2pbridge:...` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#i2p-bridges-routers-that-are-not-on-the-public-list) |
 | Tor through I2P: censored Tor users reach volunteers' private Tor bridges over I2P | I2PTunnel SOCKS tunnel with `i2ptunnel.socks.torPT=true` | [CENSORSHIP-RESISTANT-TRANSPORT.md](docs/CENSORSHIP-RESISTANT-TRANSPORT.md#tor-through-i2p-hidden-volunteer-entrances-to-tor) |
 
@@ -42,6 +45,23 @@ for Tor through I2P, or both.
 Never point `i2np.ntcp.proxy` at a Tor that itself reaches Tor through this
 router's Tor-through-I2P tunnel: each would wait for the other forever. The
 tunnel warns about this at startup.
+
+### I2P-only SOCKS for Monero
+
+In the Tunnel Manager, create a **SOCKS 4/4a/5** client tunnel listening on
+`127.0.0.1:4447`. Clear **Shared Client** to give this tunnel its own I2P
+destination. Set `i2ptunnel.socks.i2pOnly=true` in **Custom options**, save,
+and start the tunnel. It accepts TCP connections to `.i2p` and `.i2p.alt`
+hostnames and rejects other destinations before consulting any outproxy.
+
+Pass the tunnel to `monerod` for I2P transaction relay.
+
+```sh
+monerod --tx-proxy i2p,127.0.0.1:4447
+```
+
+Monero's separate `--proxy` option covers public peer connections and
+blockchain sync. [Monero's anonymity network documentation](https://github.com/monero-project/monero/blob/master/docs/ANONYMITY_NETWORKS.md)
 
 ### Differences from I2P to know about
 

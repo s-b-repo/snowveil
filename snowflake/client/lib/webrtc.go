@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/ice/v4"
@@ -51,7 +52,7 @@ type WebRTCPeer struct {
 
 	once sync.Once // Synchronization for PeerConnection destruction
 
-	bytesLogger  bytesLogger
+	bytesLogger  atomic.Pointer[bytesSyncLogger]
 	eventsLogger event.SnowflakeEventReceiver
 	proxy        *url.URL
 }
@@ -117,9 +118,6 @@ func NewCovertWebRTCPeerWithNatPolicyAndEventsAndProxy(
 	connection.closed = make(chan struct{})
 	connection.sendMoreCh = make(chan struct{}, 1)
 
-	// Override with something that's not NullLogger to have real logging.
-	connection.bytesLogger = &bytesNullLogger{}
-
 	// Pipes remain the same even when DataChannel gets switched.
 	connection.recvPipe, connection.writePipe = io.Pipe()
 
@@ -156,7 +154,9 @@ func (c *WebRTCPeer) Write(b []byte) (int, error) {
 		case <-c.closed:
 		}
 	}
-	c.bytesLogger.addOutbound(int64(len(b)))
+	if logger := c.bytesLogger.Load(); logger != nil {
+		logger.addOutbound(int64(len(b)))
+	}
 	return len(b), nil
 }
 
@@ -363,7 +363,9 @@ func (c *WebRTCPeer) preparePeerConnection(
 			log.Println("0 length message---")
 		}
 		n, err := c.writePipe.Write(msg.Data)
-		c.bytesLogger.addInbound(int64(n))
+		if logger := c.bytesLogger.Load(); logger != nil {
+			logger.addInbound(int64(n))
+		}
 		if err != nil {
 			// TODO: Maybe shouldn't actually close.
 			log.Println("Error writing to SOCKS pipe")

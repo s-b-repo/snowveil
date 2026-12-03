@@ -235,18 +235,12 @@ public class TunnelDispatcher implements Service {
 
     /** for IBGW */
     private TunnelGateway.QueuePreprocessor createPreprocessor(HopConfig cfg) {
-        //if (true)
-            return new BatchedRouterPreprocessor(_context, cfg); 
-        //else
-        //    return new TrivialRouterPreprocessor(_context); 
+        return new BatchedRouterPreprocessor(_context, cfg);
     }
 
     /** for OBGW */
     private TunnelGateway.QueuePreprocessor createPreprocessor(TunnelCreatorConfig cfg) {
-        //if (true)
-            return new BatchedRouterPreprocessor(_context, cfg); 
-        //else
-        //    return new TrivialRouterPreprocessor(_context); 
+        return new BatchedRouterPreprocessor(_context, cfg);
     }
     
     /**

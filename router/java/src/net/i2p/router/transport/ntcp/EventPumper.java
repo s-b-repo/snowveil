@@ -17,12 +17,17 @@ import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.channels.UnresolvedAddressException;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 import net.i2p.I2PAppContext;
 import net.i2p.data.router.RouterAddress;
@@ -58,6 +63,10 @@ class EventPumper implements Runnable {
     private final Queue<NTCPConnection> _wantsConRegister = new ConcurrentLinkedQueue<NTCPConnection>();
     private final NTCPTransport _transport;
     private final ObjectCounter<String> _blockedIPs;
+    private final int _maxInboundPerIP;
+    private final boolean _coverTraffic;
+    /** Reserve on the selector thread and release from any connection close path. */
+    private final Map<ByteBuffer, Integer> _inboundCounts = new HashMap<ByteBuffer, Integer>();
     private long _expireIdleWriteTime;
     /** pumper thread only */
     private long _lastProxyError;
@@ -94,6 +103,11 @@ class EventPumper implements Runnable {
     private static final int FAILSAFE_LOOP_COUNT = 512;
     private static final long SELECTOR_LOOP_DELAY = 200;
     private static final long BLOCKED_IP_FREQ = 43*60*1000;
+    static final String PROP_MAX_INBOUND_PER_IP = "i2np.ntcp.maxInboundPerIP";
+    private static final int DEFAULT_MAX_INBOUND_PER_IP = 8;
+    static final String PROP_COVER_TRAFFIC = "i2np.ntcp.coverTraffic";
+    private static final int COVER_MIN_INTERVAL = 5*1000;
+    private static final int COVER_INTERVAL_RANGE = 10*1000;
 
     /** tunnel test now disabled, but this should be long enough to allow an active tunnel to get started */
     private static final long MIN_EXPIRE_IDLE_TIME = 120*1000l;
@@ -131,12 +145,17 @@ class EventPumper implements Runnable {
         _transport = transport;
         _expireIdleWriteTime = MAX_EXPIRE_IDLE_TIME;
         _blockedIPs = new ObjectCounter<String>();
+        int limit = ctx.getProperty(PROP_MAX_INBOUND_PER_IP, DEFAULT_MAX_INBOUND_PER_IP);
+        _maxInboundPerIP = limit >= 0 ? limit : DEFAULT_MAX_INBOUND_PER_IP;
+        _coverTraffic = ctx.getBooleanProperty(PROP_COVER_TRAFFIC);
         _context.statManager().createRateStat("ntcp.pumperKeySetSize", "", "ntcp", new long[] {10*60*1000} );
         //_context.statManager().createRateStat("ntcp.pumperKeysPerLoop", "", "ntcp", new long[] {10*60*1000} );
         _context.statManager().createRateStat("ntcp.pumperLoopsPerSecond", "", "ntcp", new long[] {10*60*1000} );
         _context.statManager().createRateStat("ntcp.zeroRead", "", "ntcp", new long[] {10*60*1000} );
         _context.statManager().createRateStat("ntcp.zeroReadDrop", "", "ntcp", new long[] {10*60*1000} );
         _context.statManager().createRateStat("ntcp.dropInboundNoMessage", "", "ntcp", new long[] {10*60*1000} );
+        _context.statManager().createRateStat("ntcp.dropInboundPerIP", "Inbound NTCP connections refused by the per-source limit", "ntcp", new long[] {10*60*1000} );
+        _context.statManager().createRateStat("ntcp.coverTraffic", "Size of outbound NTCP padding-only frames (bytes)", "ntcp", new long[] {10*60*1000} );
         _context.statManager().createRequiredRateStat("ntcp.inboundConn", "Inbound NTCP Connection", "ntcp", new long[] { 60*1000L } );
         _nodelay = ctx.getBooleanPropertyDefaultTrue(PROP_NODELAY);
     }
@@ -201,6 +220,7 @@ class EventPumper implements Runnable {
         int failsafeLoopCount = FAILSAFE_LOOP_COUNT;
         long lastFailsafeIteration = System.currentTimeMillis();
         long lastBlockedIPClear = lastFailsafeIteration;
+        long nextCoverTime = _coverTraffic ? nextCoverTime() : 0;
         while (_alive && _selector.isOpen()) {
             try {
                 loopCount++;
@@ -210,9 +230,12 @@ class EventPumper implements Runnable {
                     if (count > 0) {
                         Set<SelectionKey> selected = _selector.selectedKeys();
                         //_context.statManager().addRateData("ntcp.pumperKeysPerLoop", selected.size());
-                        processKeys(selected);
-                        // does clear() do anything useful?
-                        selected.clear();
+                        try {
+                            processKeys(selected);
+                        } finally {
+                            // An accept that throws must be eligible to be selected again.
+                            selected.clear();
+                        }
                     }
                     runDelayedEvents();
                 } catch (ClosedSelectorException cse) {
@@ -346,6 +369,10 @@ class EventPumper implements Runnable {
                             _context.statManager().addRateData("ntcp.failsafeCloses", failsafeCloses);
                         if (failsafeInvalid > 0)
                             _context.statManager().addRateData("ntcp.failsafeInvalid", failsafeInvalid);
+                        if (_coverTraffic && System.nanoTime() - nextCoverTime >= 0) {
+                            nextCoverTime = nextCoverTime();
+                            sendCoverTraffic(all);
+                        }
                     } catch (ClosedSelectorException cse) {
                         continue;
                     }
@@ -403,6 +430,26 @@ class EventPumper implements Runnable {
         _wantsRead.clear();
         _wantsRegister.clear();
         _wantsWrite.clear();
+    }
+
+    private long nextCoverTime() {
+        int delay = COVER_MIN_INTERVAL + _context.random().nextInt(COVER_INTERVAL_RANGE + 1);
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delay);
+    }
+
+    /** Choose one outbound peer for this router's cover interval. */
+    private void sendCoverTraffic(Set<SelectionKey> keys) {
+        List<NTCPConnection> peers = new ArrayList<NTCPConnection>();
+        for (SelectionKey key : keys) {
+            Object attachment = key.attachment();
+            if (key.isValid() && attachment instanceof NTCPConnection) {
+                NTCPConnection con = (NTCPConnection) attachment;
+                if (!con.isInbound() && con.isEstablished() && !con.isClosed())
+                    peers.add(con);
+            }
+        }
+        if (!peers.isEmpty())
+            peers.get(_context.random().nextInt(peers.size())).sendCoverTraffic();
     }
     
     /**
@@ -497,8 +544,12 @@ class EventPumper implements Runnable {
     
     private void processAccept(SelectionKey key) {
         ServerSocketChannel servChan = (ServerSocketChannel)key.attachment();
+        SocketChannel chan = null;
+        ByteBuffer inboundSlot = null;
+        NTCPConnection con = null;
+        boolean accepted = false;
         try {
-            SocketChannel chan = servChan.accept();
+            chan = servChan.accept();
             // don't throw an NPE if the connect is gone again
             if(chan == null)
                 return;
@@ -509,14 +560,12 @@ class EventPumper implements Runnable {
             if (_context.blocklist().isBlocklisted(ip)) {
                 if (_log.shouldLog(Log.WARN))
                     _log.warn("Receive session request from blocklisted IP: " + ba);
-                try { chan.close(); } catch (IOException ioe) { }
                 return;
             }
             if (!_context.commSystem().isExemptIncoming(Addresses.toCanonicalString(ba))) {
                 if (!_transport.haveCapacity(95)) {
                     if (_log.shouldLog(Log.WARN))
                         _log.warn("Receive session request but near connection limit: " + ba);
-                    try { chan.close(); } catch (IOException ioe) { }
                     return;
                 }
 
@@ -526,13 +575,19 @@ class EventPumper implements Runnable {
                     if (_log.shouldLog(Log.WARN))
                        _log.warn("Blocking accept of IP with count " + count + ": " + ba);
                     _context.statManager().addRateData("ntcp.dropInboundNoMessage", count);
-                    try { chan.close(); } catch (IOException ioe) { }
                     return;
                 }
 
-                if (!shouldAllowInboundEstablishment()) {
-                    try { chan.close(); } catch (IOException ioe) { }
+                if (!shouldAllowInboundEstablishment())
                     return;
+
+                if (_maxInboundPerIP > 0) {
+                    ByteBuffer source = inboundSource(ip);
+                    if (!reserveInboundSlot(source)) {
+                        _context.statManager().addRateData("ntcp.dropInboundPerIP", 1);
+                        return;
+                    }
+                    inboundSlot = source;
                 }
             }
 
@@ -544,11 +599,47 @@ class EventPumper implements Runnable {
                 chan.socket().setTcpNoDelay(true);
 
             SelectionKey ckey = chan.register(_selector, SelectionKey.OP_READ);
-            NTCPConnection con = new NTCPConnection(_context, _transport, chan, ckey);
+            con = new NTCPConnection(_context, _transport, chan, ckey, inboundSlot);
             ckey.attach(con);
             _transport.establishing(con);
+            accepted = true;
         } catch (IOException ioe) {
             _log.error("Error accepting", ioe);
+        } finally {
+            if (!accepted) {
+                if (con != null) {
+                    con.closeOnTimeout("inbound connection setup failed", null);
+                } else {
+                    if (chan != null) try { chan.close(); } catch (IOException ioe) { }
+                    if (inboundSlot != null)
+                        releaseInboundSlot(inboundSlot);
+                }
+            }
+        }
+    }
+
+    /** Match the complete IPv4 address or the first 64 bits of an IPv6 address. */
+    static ByteBuffer inboundSource(byte[] ip) {
+        return ByteBuffer.wrap(ip, 0, Math.min(ip.length, 8)).asReadOnlyBuffer();
+    }
+
+    private boolean reserveInboundSlot(ByteBuffer source) {
+        synchronized (_inboundCounts) {
+            Integer count = _inboundCounts.get(source);
+            if (count != null && count >= _maxInboundPerIP)
+                return false;
+            _inboundCounts.put(source, count != null ? count + 1 : 1);
+            return true;
+        }
+    }
+
+    void releaseInboundSlot(ByteBuffer source) {
+        synchronized (_inboundCounts) {
+            int count = _inboundCounts.get(source);
+            if (count == 1)
+                _inboundCounts.remove(source);
+            else
+                _inboundCounts.put(source, count - 1);
         }
     }
 

@@ -27,6 +27,7 @@ type RedialPacketConn struct {
 	sendQueue   chan []byte
 	closed      chan struct{}
 	closeOnce   sync.Once
+	cancelDial  context.CancelFunc
 	// The first dial error, which causes the clientPacketConn to be
 	// closed and is returned from future read/write operations. Compare to
 	// the rerr and werr in io.Pipe.
@@ -39,6 +40,7 @@ func NewRedialPacketConn(
 	localAddr, remoteAddr net.Addr,
 	dialContext func(context.Context) (net.PacketConn, error),
 ) *RedialPacketConn {
+	ctx, cancel := context.WithCancel(context.Background())
 	c := &RedialPacketConn{
 		localAddr:   localAddr,
 		remoteAddr:  remoteAddr,
@@ -46,32 +48,29 @@ func NewRedialPacketConn(
 		recvQueue:   make(chan []byte, queueSize),
 		sendQueue:   make(chan []byte, queueSize),
 		closed:      make(chan struct{}),
+		cancelDial:  cancel,
 		err:         atomic.Value{},
 	}
-	go c.dialLoop()
+	go c.dialLoop(ctx)
 	return c
 }
 
 // dialLoop repeatedly calls c.dialContext and passes the resulting
 // net.PacketConn to c.exchange. It returns only when c is closed or dialContext
 // returns an error.
-func (c *RedialPacketConn) dialLoop() {
-	ctx, cancel := context.WithCancel(context.Background())
+func (c *RedialPacketConn) dialLoop(ctx context.Context) {
 	for {
 		select {
 		case <-c.closed:
-			cancel()
 			return
 		default:
 		}
 		conn, err := c.dialContext(ctx)
 		if err != nil {
 			c.closeWithError(err)
-			cancel()
 			return
 		}
 		c.exchange(conn)
-		conn.Close()
 	}
 }
 
@@ -79,24 +78,22 @@ func (c *RedialPacketConn) dialLoop() {
 // packets in the receive queue, and takes packets from the send queue and calls
 // WriteTo on them, making the current net.PacketConn active.
 func (c *RedialPacketConn) exchange(conn net.PacketConn) {
-	readErrCh := make(chan error)
-	writeErrCh := make(chan error)
+	readDone := make(chan struct{})
+	writeDone := make(chan struct{})
+	stop := make(chan struct{})
 
 	go func() {
-		defer close(readErrCh)
+		defer close(readDone)
+		var buf [1500]byte
 		for {
 			select {
-			case <-c.closed:
-				return
-			case <-writeErrCh:
+			case <-stop:
 				return
 			default:
 			}
 
-			var buf [1500]byte
 			n, _, err := conn.ReadFrom(buf[:])
 			if err != nil {
-				readErrCh <- err
 				return
 			}
 			p := make([]byte, n)
@@ -109,17 +106,14 @@ func (c *RedialPacketConn) exchange(conn net.PacketConn) {
 	}()
 
 	go func() {
-		defer close(writeErrCh)
+		defer close(writeDone)
 		for {
 			select {
-			case <-c.closed:
-				return
-			case <-readErrCh:
+			case <-stop:
 				return
 			case p := <-c.sendQueue:
 				_, err := conn.WriteTo(p, c.remoteAddr)
 				if err != nil {
-					writeErrCh <- err
 					return
 				}
 			}
@@ -127,9 +121,14 @@ func (c *RedialPacketConn) exchange(conn net.PacketConn) {
 	}()
 
 	select {
-	case <-readErrCh:
-	case <-writeErrCh:
+	case <-c.closed:
+	case <-readDone:
+	case <-writeDone:
 	}
+	close(stop)
+	conn.Close()
+	<-readDone
+	<-writeDone
 }
 
 // ReadFrom reads a packet from the currently active net.PacketConn. The
@@ -182,6 +181,7 @@ func (c *RedialPacketConn) closeWithError(err error) error {
 		}
 		c.err.Store(err)
 		close(c.closed)
+		c.cancelDial()
 		once = true
 	})
 	if !once {

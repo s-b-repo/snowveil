@@ -1,16 +1,32 @@
 package net.i2p.i2ptunnel.socks;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Random;
+
+import net.i2p.I2PAppContext;
+import net.i2p.client.streaming.I2PSocket;
+import net.i2p.client.streaming.I2PSocketOptions;
+import net.i2p.data.Destination;
+import net.i2p.socks.SOCKSException;
+import net.i2p.socks.SOCKS5Constants.Command;
+import net.i2p.socks.SOCKS5Constants.Reply;
 
 import org.junit.Test;
 
 import static org.junit.Assert.*;
+import static org.mockito.Mockito.*;
 
 /** The I2P transport for Tor: bridge-line arguments and volunteer balancing. */
 public class TorTransportTest {
@@ -135,6 +151,170 @@ public class TorTransportTest {
         vb.finished(A);
         vb.finished(A);
         assertEquals("never negative", 0, vb.snapshot(A).open);
+    }
+
+    @Test
+    public void volunteerHistoryEvictsIdleEntriesButRetainsOpenStreams() {
+        VolunteerBalancer vb = new VolunteerBalancer(new Random(6));
+        vb.started(A);
+        vb.success(A, 100);
+        vb.failure(B, 1000);
+        for (int i = 0; i < 1024; i++)
+            vb.failure("volunteer-" + i + ".i2p", 1000);
+
+        assertEquals(0, vb.snapshot(B).failures);
+        assertEquals(1, vb.snapshot("volunteer-1023.i2p").failures);
+        assertEquals(1, vb.snapshot(A).open);
+        assertEquals(200, vb.score(A), 0.001);
+        vb.finished(A);
+        assertEquals(100, vb.score(A), 0.001);
+    }
+
+    @Test
+    public void torTransportRequiresSocks5WithArgumentsAndConnect() throws Exception {
+        I2PAppContext ctx = mock(I2PAppContext.class, RETURNS_DEEP_STUBS);
+        Properties options = new Properties();
+        options.setProperty(I2PSOCKSTunnel.PROP_TOR_PT, "true");
+        ByteArrayOutputStream reply = new ByteArrayOutputStream();
+        try {
+            server(ctx, options, new byte[] { 4 }, reply);
+            fail("SOCKS 4 reached the Tor transport");
+        } catch (SOCKSException expected) {}
+
+        SOCKSServer noArguments = server(ctx, options, new byte[] { 5, 1, 0 }, reply);
+        expectHandshakeFailure(noArguments);
+        assertArrayEquals(new byte[] { 5, (byte) 255 }, reply.toByteArray());
+
+        reply.reset();
+        SOCKSServer udp = server(ctx, options, torRequest(Command.UDP_ASSOCIATE), reply);
+        expectHandshakeFailure(udp);
+        byte[] response = reply.toByteArray();
+        assertEquals(2, response[1]); // Username/password method for transport arguments.
+        assertEquals(Reply.COMMAND_NOT_SUPPORTED, response[5]);
+    }
+
+    @Test
+    public void failedTorSuccessReplyClosesStreamAndReleasesOnlyItsOwnLoad() throws Exception {
+        I2PAppContext ctx = mock(I2PAppContext.class, RETURNS_DEEP_STUBS);
+        I2PSOCKSTunnel tunnel = mock(I2PSOCKSTunnel.class);
+        I2PSocket stream = mock(I2PSocket.class);
+        I2PSocketOptions streamOptions = mock(I2PSocketOptions.class);
+        Destination destination = new Destination();
+        VolunteerBalancer vb = new VolunteerBalancer(new Random(7));
+        vb.started(A);
+        when(tunnel.getVolunteerBalancer()).thenReturn(vb);
+        when(tunnel.lookupVolunteer(A)).thenReturn(destination);
+        when(tunnel.buildOptions(any(Properties.class))).thenReturn(streamOptions);
+        when(tunnel.createI2PSocket(destination, streamOptions)).thenReturn(stream);
+        Properties options = new Properties();
+        options.setProperty(I2PSOCKSTunnel.PROP_TOR_PT, "true");
+
+        SOCKS5Server server = (SOCKS5Server) server(ctx, options, torRequest(Command.CONNECT), failAfter(4));
+        try {
+            server.getDestinationI2PSocket(tunnel);
+            fail("reply write unexpectedly succeeded");
+        } catch (SOCKSException expected) {
+            server.connectionClosed(tunnel);
+        }
+        verify(stream).close();
+        assertEquals(1, vb.snapshot(A).open);
+        assertEquals(0, vb.snapshot(A).failures);
+        vb.finished(A);
+    }
+
+    @Test
+    public void failedSocksSuccessRepliesCloseTheirDestinationSockets() throws Exception {
+        I2PAppContext ctx = mock(I2PAppContext.class, RETURNS_DEEP_STUBS);
+        I2PSOCKSTunnel tunnel = mock(I2PSOCKSTunnel.class);
+        I2PSocketOptions streamOptions = mock(I2PSocketOptions.class);
+        Destination destination = new Destination();
+        when(ctx.namingService().lookup(A)).thenReturn(destination);
+        when(tunnel.buildOptions(any(Properties.class))).thenReturn(streamOptions);
+        for (int version : new int[] { 4, 5 }) {
+            I2PSocket stream = mock(I2PSocket.class);
+            when(tunnel.createI2PSocket(destination, streamOptions)).thenReturn(stream);
+            ByteArrayOutputStream request = new ByteArrayOutputStream();
+            request.write(version);
+            if (version == 4) {
+                request.write(new byte[] { 1, 0, 80, 0, 0, 0, 1, 0 });
+                request.write(bytes(A));
+                request.write(0);
+            } else {
+                request.write(new byte[] { 1, 0, 5, 1, 0, 3, (byte) A.length() });
+                request.write(bytes(A));
+                request.write(new byte[] { 0, 80 });
+            }
+            SOCKSServer server = server(ctx, new Properties(), request.toByteArray(), failAfter(version == 4 ? 0 : 2));
+            try {
+                server.getDestinationI2PSocket(tunnel);
+                fail("SOCKS " + version + " reply write unexpectedly succeeded");
+            } catch (SOCKSException expected) {}
+            verify(stream).close();
+        }
+    }
+
+    @Test
+    public void httpOutproxyWritesOnlyValidatedAuthorities() throws Exception {
+        I2PAppContext ctx = I2PAppContext.getGlobalContext();
+        SOCKS5Server server = new SOCKS5Server(ctx, mock(Socket.class), new Properties());
+        I2PSocket upstream = mock(I2PSocket.class);
+        ByteArrayOutputStream request = new ByteArrayOutputStream();
+        try {
+            server.httpsConnect(upstream, request, "invalid\nname.example", 443, null, null);
+            fail("invalid host was accepted");
+        } catch (SOCKSException expected) {}
+        assertEquals(0, request.size());
+
+        String[][] hosts = {
+            { "example.com", "example.com" },
+            { "192.0.2.1", "192.0.2.1" },
+            { "2001:db8::1", "[2001:db8::1]" },
+            { "b\u00fccher.example", "xn--bcher-kva.example" },
+        };
+        for (String[] host : hosts) {
+            when(upstream.getInputStream()).thenReturn(new ByteArrayInputStream(bytes("HTTP/1.1 200 OK\r\n\r\n")));
+            server.httpsConnect(upstream, request, host[0], 443, null, null);
+            String authority = host[1] + ":443";
+            assertArrayEquals(bytes("CONNECT " + authority + " HTTP/1.1\r\nHost: " + authority + "\r\n\r\n"),
+                              request.toByteArray());
+            request.reset();
+        }
+    }
+
+    private static SOCKSServer server(I2PAppContext ctx, Properties options, byte[] request, OutputStream reply)
+            throws IOException {
+        Socket client = mock(Socket.class);
+        when(client.getInputStream()).thenReturn(new ByteArrayInputStream(request));
+        when(client.getOutputStream()).thenReturn(reply);
+        return SOCKSServerFactory.createSOCKSServer(ctx, client, options);
+    }
+
+    private static byte[] torRequest(int command) throws IOException {
+        ByteArrayOutputStream request = new ByteArrayOutputStream();
+        DataOutputStream out = new DataOutputStream(request);
+        out.write(new byte[] { 5, 2, 2, 0, 1 });
+        byte[] arguments = bytes("dests=" + A);
+        out.writeByte(arguments.length);
+        out.write(arguments);
+        out.write(new byte[] { 1, 0, 5, (byte) command, 0, 1, (byte) 192, 0, 2, 1, 0, 80 });
+        return request.toByteArray();
+    }
+
+    private static void expectHandshakeFailure(SOCKSServer server) throws Exception {
+        try {
+            server.getClientSocket();
+            fail("unsupported SOCKS handshake succeeded");
+        } catch (SOCKSException expected) {}
+    }
+
+    private static OutputStream failAfter(int length) {
+        return new OutputStream() {
+            private int written;
+            public void write(int value) throws IOException {
+                if (written++ >= length)
+                    throw new IOException("test client has disconnected");
+            }
+        };
     }
 
     private static byte[] bytes(String s) {
