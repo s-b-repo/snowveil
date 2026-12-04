@@ -44,7 +44,7 @@ jobs:
         run: python3 tests/scripts/check_webserver_live.py --package i2pupdate.zip
       - name: Retain validation evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: webserver-live-evidence
           path: |
@@ -53,7 +53,7 @@ jobs:
           retention-days: 14
       - name: Retain optional runtime for reproduction
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: webserver-http3-runtime
           path: tests/results/webserver-stack/http3-jars/*.jar
