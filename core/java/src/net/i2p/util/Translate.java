@@ -232,6 +232,23 @@ public abstract class Translate {
         String lang = ctx.getProperty(PROP_LANG);
         if (lang == null || lang.length() <= 0)
             lang = _localeLang;
+        return normalize(lang);
+    }
+
+    /**
+     *  Map the codes returned by modern JVMs back to our legacy codes.
+     *  Java 17+ canonicalizes the ISO codes iw/in/ji to he/id/yi. The
+     *  ResourceBundle lookup handles the aliases, but the rest of the
+     *  code and the resource filenames still use the legacy names.
+     *  @since 0.9.72
+     */
+    private static String normalize(String lang) {
+        if (lang.equals("he"))
+            return "iw";
+        if (lang.equals("id"))
+            return "in";
+        if (lang.equals("yi"))
+            return "ji";
         return lang;
     }
 
@@ -251,7 +268,8 @@ public abstract class Translate {
      *  @since 0.9.46
      */
     public static boolean isRTL(String lang) {
-        return lang.equals("ar") || lang.equals("fa") || lang.equals("iw");
+        return lang.equals("ar") || lang.equals("fa") ||
+               lang.equals("iw") || lang.equals("he");
     }
 
     /**

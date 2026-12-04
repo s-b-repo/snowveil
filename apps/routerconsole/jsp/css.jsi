@@ -73,8 +73,9 @@
        // make the fonts bigger for chinese
 %><link href="<%=theThemePath%>console_big.css?<%=net.i2p.CoreVersion.VERSION%>" rel="stylesheet" type="text/css">
 <%
-   } else if (curlang.equals("ar") || curlang.equals("fa")) {
-       // Use RTL theme for Arabic and Persian
+   } else if (curlang.equals("ar") || curlang.equals("fa") ||
+              curlang.equals("iw") || curlang.equals("he")) {
+       // Use RTL theme for Arabic, Persian and Hebrew
 %><link href="<%=theThemePath%>console_ar.css?<%=net.i2p.CoreVersion.VERSION%>" rel="stylesheet" type="text/css">
 <%
    }
