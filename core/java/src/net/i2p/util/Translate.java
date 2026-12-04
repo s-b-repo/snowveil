@@ -249,6 +249,9 @@ public abstract class Translate {
             return "in";
         if (lang.equals("yi"))
             return "ji";
+        // The JVM may report Norwegian as "no"; our bundles use nb.
+        if (lang.equals("no"))
+            return "nb";
         return lang;
     }
 
