@@ -57,6 +57,8 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
     // If this is 1, we have sent a termination ack.
     // Otherwise, this is the original reason we sent, and may possibly retransmit.
     private volatile int _destroyReason;
+    /** true once the cipher states have been destroyed; send nothing more */
+    private volatile boolean _dead;
 
     private static final long MAX_LIFETIME = 2*60*1000;
     // retx at 7, 21, 49, 105
@@ -133,6 +135,21 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
     public void kill() {
         _ackTimer.cancel();
         _killTimer.cancel();
+        destroyCiphers();
+    }
+
+    /**
+     *  Destroy the cipher states, unless already done.
+     *  All uses of the send cipher must be done while holding the lock
+     *  (see ACKTimer), so this is synchronized to not destroy the ciphers
+     *  out from under a timer that is building or sending a packet.
+     *
+     *  @since 0.9.72
+     */
+    private synchronized void destroyCiphers() {
+        if (_dead)
+            return;
+        _dead = true;
         _sendCha.destroy();
         _rcvCha.destroy();
     }
@@ -176,7 +193,7 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
     private synchronized void messagePartiallyReceived() {
         if (_wantACKSendSince <= 0) {
             long now = _context.clock().now();
-            if (_destroyedOn - now < MAX_LIFETIME) {
+            if (now - _destroyedOn < MAX_LIFETIME) {
                 _wantACKSendSince = now;
                 _ackTimer.schedule();
             }
@@ -368,23 +385,32 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
          *  Also does retransmission, if we were the one that sent the first termination.
          */
         public void timeReached() {
+            // Hold the lock for the whole build and send, so the cipher states
+            // can't be destroyed out from under us by kill() or the KillTimer;
+            // SimpleTimer2 will not interrupt a running task.
             synchronized(PeerStateDestroyed.this) {
-                if (_wantACKSendSince <= 0 && _destroyReason == REASON_TERMINATION)
+                if (_dead ||
+                    (_wantACKSendSince <= 0 && _destroyReason == REASON_TERMINATION))
                     return;
                 _wantACKSendSince = 0;
-            }
-            // If we received a destroy, send reason_termination
-            // otherwise, send the original reason.
 
-            try {
-                UDPPacket pkt = _transport.getBuilder2().buildSessionDestroyPacket(_destroyReason, PeerStateDestroyed.this);
-                if (_log.shouldDebug())
-                    _log.debug("Sending TERMINATION reason " + _destroyReason + " to " + PeerStateDestroyed.this);
-                _transport.send(pkt);
-            } catch (IOException ioe) {}
-            if (_destroyReason != REASON_TERMINATION) {
-                _delay *= 2;
-                reschedule(_delay);
+                // If we received a destroy, send reason_termination
+                // otherwise, send the original reason.
+                try {
+                    UDPPacket pkt = _transport.getBuilder2().buildSessionDestroyPacket(_destroyReason, PeerStateDestroyed.this);
+                    if (_log.shouldDebug())
+                        _log.debug("Sending TERMINATION reason " + _destroyReason + " to " + PeerStateDestroyed.this);
+                    _transport.send(pkt);
+                } catch (IOException ioe) {
+                } catch (IllegalStateException ise) {
+                    // shouldn't happen now that we hold the lock
+                    if (_log.shouldWarn())
+                        _log.warn("Already destroyed: " + this, ise);
+                }
+                if (!_dead && _destroyReason != REASON_TERMINATION) {
+                    _delay *= 2;
+                    reschedule(_delay);
+                }
             }
         }
     }
@@ -404,10 +430,8 @@ class PeerStateDestroyed implements SSU2Payload.PayloadCallback, SSU2Sender {
         public void timeReached() {
             //if (_log.shouldDebug())
             //    _log.debug("Done listening for " + PeerStateDestroyed.this);
-            _ackTimer.cancel();
             _transport.removeRecentlyClosed(PeerStateDestroyed.this);
-            _sendCha.destroy();
-            _rcvCha.destroy();
+            kill();
         }
     }
 
