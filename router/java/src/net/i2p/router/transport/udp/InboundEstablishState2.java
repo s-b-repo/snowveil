@@ -633,6 +633,13 @@ class InboundEstablishState2 extends InboundEstablishState implements SSU2Payloa
     @Override
     public synchronized void fail() {
         _handshakeState.destroy();
+        // we copied these in queuePossibleDataPacket() and own the references
+        if (_queuedDataPackets != null) {
+            for (UDPPacket packet : _queuedDataPackets) {
+                packet.release();
+            }
+            _queuedDataPackets.clear();
+        }
         super.fail();
     }
 
