@@ -36,7 +36,7 @@ jobs:
           javac --release 17 -encoding UTF-8 -cp core/build/classes/java/main:router/build/classes/java/main -d build/validation/live-harness tests/live/LiveRouterSmoke.java 2>&1 | tee build/validation/live-harness-compile.log
       - name: Publish regression reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: regression-tests-jdk17
           path: build/validation/
@@ -62,7 +62,7 @@ jobs:
         run: python3 tests/recovery/run_recovery.py --baseline-ref "$BASELINE_REF" --gate regressions --output build/recovery
       - name: Publish recovery comparison
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: transport-recovery-jdk17
           path: |

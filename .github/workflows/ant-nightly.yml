@@ -36,7 +36,7 @@ jobs:
       - name: build with Ant
         run: ant distclean updater
       - name: Upload i2pupdate.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: I2P-update-${{ github.sha }}.zip
           path: i2pupdate.zip
@@ -66,7 +66,7 @@ jobs:
       - name: zip javadoc and place update in javadoc zip
         run: cp i2pupdate.zip build/javadoc/i2pupdate.zip && zip -r javadoc.zip build/javadoc
       - name: Upload javadoc.zip
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: I2P-javadoc-${{ github.sha }}.zip
           path: javadoc.zip
@@ -99,27 +99,27 @@ jobs:
       - name: build Maven dev build with Ant
         run: ./installer/resources/maven-dev-release.sh 1
       - name: Upload servlet-i2p.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: servlet-i2p-${{ github.sha }}.jar
           path: pkg-mavencentral/servlet-i2p*.jar
       - name: Upload streaming.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: streaming-${{ github.sha }}.jar
           path: pkg-mavencentral/streaming*.jar
       - name: Upload mstreaming.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mstreaming-${{ github.sha }}.jar
           path: pkg-mavencentral/mstreaming*.jar
       - name: Upload router.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: router-${{ github.sha }}.jar
           path: pkg-mavencentral/router*.jar
       - name: Upload i2p.jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: i2p-${{ github.sha }}.jar
           path: pkg-mavencentral/i2p*.jar
